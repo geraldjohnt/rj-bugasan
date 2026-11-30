@@ -62,7 +62,7 @@
 | DF-001 | Calendar Week and Day views | User chose Month + Agenda for v1 (R5-Q4) |
 | DF-002 | Formal purchase orders | Not needed for single store (R5-Q1) |
 | DF-003 | Thermal receipt layout | Not selected (R3-Q8) |
-| DF-004 | Staff accounts & roles UI | Future (R8-Q4); model prepared now |
+| DF-004 | Staff accounts & roles UI | Planned as Phase 18 (R15, D-075 … D-081, awaiting HQ-1) |
 | DF-005 | SMS sending, barcode/scale hardware, multiple branches | Not selected for future planning (R8-Q4) |
 | DF-006 | Automatic cloud backups (Blaze plan) | Manual export chosen (R7-Q3) |
 | DF-007 | Phone access via Firebase Hosting | PC only for now (D-014) |
@@ -87,3 +87,8 @@
 | RQ-061 | Sale and payment receipts print on a configurable paper size (Settings → Sales): A5 (default), A4, or Half A5 (148 × 105 mm). | R14-Q4, D-070 |
 | RQ-062 | Each customer can have up to 3 labelled photos (Customer, House/Store, ID), one main; replacing or deleting a photo removes the old one; photos stay on the free Firebase plan. | R14-Q1, R14-Q2, D-071 … D-073 |
 | RQ-063 | Each customer can have a map pin, set on an in-app map, by GPS or from a pasted Google Maps link, with Open in Google Maps / Directions buttons and a map of all customers. | R14-Q3, D-074 |
+| RQ-064 | Only one admin (username `rjbugasan`); Settings → **Members** tab, admin only, lists members with Add, Edit, Delete. | R15, D-075 |
+| RQ-065 | Add/Edit member: name, username, password (on add), and per page **View / Add / Edit / Delete** permissions plus **See costs & profit**; pages without View are hidden from that member's menu. | R15-Q2, R15-Q3, D-078, D-079 |
+| RQ-066 | The admin can set a member's new password from Edit member without knowing the current one; the member's other sessions end. | R15-Q1, D-077 |
+| RQ-067 | Deleting a member stops their login and removes them from the list; past records keep their name; the username cannot be reused. | R15-Q4, D-080 |
+| RQ-068 | Member permissions are enforced by the Firestore rules as well as the app. | D-078 |

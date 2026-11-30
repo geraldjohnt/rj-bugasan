@@ -1,6 +1,6 @@
 # Project Status
 
-**Last updated:** 2026-11-30 (session 15: Phases 16–17 released as 0.12.0; dark-theme document fix released as 0.12.1)
+**Last updated:** 2026-11-30 (session 16: Phase 18 Members and permissions planned, awaiting approval; earlier session 15: Phases 16–17 released as 0.12.0, 0.12.1)
 **Overall status:** Design approved (D-017). Implementation started.
 **Current phase:** Phases 16–17 (receipt paper size; customer photos and map pin) — implemented, tested and **released as 0.12.0** (2026-11-30). Before: Phase 15 (per-item expense + credit price at receiving, "Credit price" rename, automatic SKU RJ-<CODE>-NNN, promised payment dates) — implemented, tested and **released as 0.11.0** (2026-11-28). Before: Phase 14 (restock expenses split by value and shown per unit, saved to Expenses as "Restock", received deliveries editable, New item on the restock form) — implemented, tested and **released as 0.10.0** (2026-11-28). Before: Phase 13 (restock batches oldest first + other charges on sales) — implemented, tested and released as 0.8.0 (2026-11-27). Previous: Phases 11 (Activity log, backup/restore, opening balances) and 12 (go-live & release prep) — implemented, tested, released as 0.6.0; all development phases built. Remaining: owner go-live steps (FIREBASE_SETUP "Phases 11–12 — go-live checklist").
 **Implementation status:** App shell, login/setup/lock/settings, design system, business calculation core and the Inventory module the Customers module, and Sales / Payments / Collections (new sale, sales list/detail, cancel, delivery, receipts, record/void payment, reschedule, Collections screen, customer statement, Settings → Sales, sample sales), Restocks/Suppliers/Expenses, Calendar, Dashboard and Reports exist and are tested. Phase 11 (Activity log, Backup/restore, Opening balances) and Phase 12 (user guide, deploy/verify scripts, go-live checklist) exist and are tested. Installment plans: 2–5 payments, default 2 (D-043).
@@ -68,7 +68,7 @@
 - Restock batches oldest first (D-050), batch ids and supplier codes (D-051), weighted price (D-052), old stock as first batch (D-055, supersedes D-053), batch/item price edits (D-056), other charges on sales (D-054). Tests: unit/service 132/132, rules 46/46, E2E 9 suites on `/build` (new `batches` suite 11 steps), offline smoke on `/build`.
 
 ## Not started
-- None (all phases built; owner go-live / check steps remain).
+- Phase 18 — Members and permissions (planned 2026-11-30, D-075 … D-081; awaiting HQ-1 approval and HQ-2 admin username confirmation).
 
 ## Blockers
 - None.
@@ -82,6 +82,7 @@
 - Keep the readable source (`/src`) committed; `/dist` is only the minified copy (user asked 2026-11-25; already the case).
 
 ## Immediate next actions
+-7. Owner answers HQ-1 (approve Phase 18 design D-075 … D-081) and HQ-2 (live admin username is `rjbugasan`?). Then build Phase 18 in the order in DEVELOPMENT_PHASES (spike first). Fix KI-042 as part of it.
 -6. ✅ Phases 16–17 released as 0.12.0. Owner: re-publish `firebase/firestore.rules` (FIREBASE_SETUP "Phases 16–17"), print one receipt on the store printer (KI-033), check map pictures on PC/phone (KI-034). Next APK (only on request) must compile and test the Android changes (KI-036).
 -5. ✅ Phase 15 released as 0.11.0. Owner re-publishes `firebase/firestore.rules` (FIREBASE_SETUP "Phase 15") and opens Items once online so existing items get SKUs.
 -4. ✅ Phase 14 released as 0.10.0. Owner: re-publish `firebase/firestore.rules` (`npm run deploy:rules`, FIREBASE_SETUP "Phase 14"), then receive one delivery with an expense. A 0.10.0 APK only if the owner asks.

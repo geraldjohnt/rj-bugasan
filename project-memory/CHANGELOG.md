@@ -89,3 +89,6 @@
 ## 2026-11-30 — Documents always white
 - Statements, sale receipts, payment receipts and report printouts (`.doc`) always have a white background with black text, also on screen in the dark theme (owner's report: the statement preview was black text on a dark background). The on-screen statement preview is framed like a sheet of paper.
 - **Release 0.12.1:** merged main, `npm run release` + `npm run verify:release` passed on `/dist`; PR created and merged to main. No APK (not asked).
+
+## 2026-11-30 (session 16)
+- Planned Phase 18 Members and permissions (Round 15, D-075 … D-081); awaiting approval. No code changed.
