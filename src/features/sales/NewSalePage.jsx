@@ -160,7 +160,7 @@ export function NewSalePage({ adapter }) {
   const customerOptions = [
     { value: WALK_IN_ID, label: 'Walk-in', detail: 'Paid in full at the counter' },
     ...(customers || []).filter((c) => !c.system && c.status === 'ACTIVE').map((c) => ({
-      value: c.id, label: c.name, search: `${c.name} ${c.contactNumber} ${c.address}`,
+      value: c.id, label: c.name, search: `${c.name} ${(c.careOf && c.careOf.name) || ''} ${(c.work && c.work.company) || ''} ${c.contactNumber} ${c.address}`,
       detail: [c.contactNumber, c.outstandingC ? `owes ${formatMoney(c.outstandingC)}` : null].filter(Boolean).join(' · '),
     })),
   ];

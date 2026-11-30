@@ -50,3 +50,6 @@ Status values: Open · Answered (see INTERVIEW_LOG) · Deferred
 |---|---|---|---|---|
 | HQ-1 | Approve design D-075 … D-081 (Phase 18 Members and permissions), including the page/action list in D-078 | Changes login, every rule write branch, menus and buttons on every page; re-opens public sign-up | Approve, build Phase 18 | Answered 2026-11-30: "I approve this design" |
 | HQ-2 | Is the live admin account's username already `rjbugasan`? | D-075 makes the bootstrap owner the admin; if its username differs, Phase 18 needs a one-time admin username change | Confirm it is `rjbugasan` (A-010) | Answered 2026-11-30: yes, already `rjbugasan` |
+
+## Care of, work details, report search (raised 2026-11-30)
+All questions answered in Round 16 (INTERVIEW_LOG R16-Q1 … R16-Q24); no open questions.

@@ -70,7 +70,7 @@ export function OpeningBalanceDialog({ open, onClose, adapter, customerId: prese
     setBusy(false);
   }
   const options = (customers || []).filter((c) => !c.system && c.status === 'ACTIVE').map((c) => ({
-    value: c.id, label: c.name, search: `${c.name} ${c.contactNumber} ${c.address}`,
+    value: c.id, label: c.name, search: `${c.name} ${(c.careOf && c.careOf.name) || ''} ${(c.work && c.work.company) || ''} ${c.contactNumber} ${c.address}`,
     detail: [c.contactNumber, c.outstandingC ? `owes ${formatMoney(c.outstandingC)}` : null].filter(Boolean).join(' · '),
   }));
   const rowErr = errors.rows || [];

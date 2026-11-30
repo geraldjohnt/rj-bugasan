@@ -78,6 +78,8 @@ date, status `DRAFT`\|`FINALIZED`, note, lines[{itemId, itemName, unit, systemQt
 | paidInstallments, paidOnTime | int | reliability (BR-025) |
 | status | `ACTIVE` \| `ARCHIVED` | `WALK_IN` is system |
 | system | bool | true only for the built-in `WALK_IN` document (D-029) |
+| careOf | map? | *(Phase 19, D-083)* `{ name (1–120), contactNumber (≤ 30, may be ''), notes (≤ 500) }` or `null` |
+| work | map? | *(Phase 19, D-084)* `{ company ≤ 120, position ≤ 80, department ≤ 80, address ≤ 200, payday ≤ 80, notes ≤ 500 }` (strings, may be '') or `null`. No pay amounts |
 
 ## sales/{saleId}
 | Field | Type | Notes |

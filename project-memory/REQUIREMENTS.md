@@ -92,3 +92,8 @@
 | RQ-066 | The admin can set a member's new password from Edit member without knowing the current one; the member's other sessions end. | R15-Q1, D-077 |
 | RQ-067 | Deleting a member stops their login and removes them from the list; past records keep their name; the username cannot be reused. | R15-Q4, D-080 |
 | RQ-068 | Member permissions are enforced by the Firestore rules as well as the app. | D-078 |
+| RQ-069 | A customer may have an optional **Care of** (name, number, notes); name required if the others are filled; shown on details and list; receipts/statements unchanged. | R16, D-083 |
+| RQ-070 | A customer may have optional **Work details** (company, position, department, work address/branch, payday schedule, notes; no pay amounts); company and position suggested from earlier entries. | R16, D-084 |
+| RQ-071 | Customer searches (Customers, New sale and Opening balance pickers, Collections, Reports) match the Care of name and the company, not the position. | R16, D-083, D-084 |
+| RQ-072 | Reports (except Profit & loss) have a Search that filters rows and totals; customer reports show a Care of column when relevant; Print / PDF and CSV state the search. | R16, D-085 |
+| RQ-073 | Receivables aging shows each customer's earliest unpaid due date (screen, print, CSV). | R16, D-086 |

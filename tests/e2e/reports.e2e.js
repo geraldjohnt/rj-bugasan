@@ -149,7 +149,8 @@ await step('Export CSV downloads the report with a header row and plain numbers'
   expect(dl.suggestedFilename() === `sales_${FROM}_to_${TODAY}.csv`, dl.suggestedFilename());
   const text = fs.readFileSync(await dl.path(), 'utf8').replace(/^\ufeff/, '');
   const lines = text.trim().split(/\r\n/);
-  expect(lines[0] === 'Date,Sale,Customer,Terms,Payment,Other charges,Revenue,Cost,Gross profit,Balance', 'header: ' + lines[0]);
+  // Phase 19 (D-085): sample customers have a Care of, so the Care of column follows Customer.
+  expect(lines[0] === 'Date,Sale,Customer,Care of,Terms,Payment,Other charges,Revenue,Cost,Gross profit,Balance', 'header: ' + lines[0]);
   expect(lines.length === 1 + Number(await stat('Sales')), 'row count');
   expect(/,\d+\.\d{2},/.test(lines[1]), 'money not plain: ' + lines[1]);
 });

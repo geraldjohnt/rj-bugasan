@@ -43,7 +43,7 @@ export async function createCustomer(adapter, actor, data) {
     const doc = {
       name: data.name, nameLower: data.nameLower, type: data.type, system: false,
       contactNumber: data.contactNumber, email: data.email || '', address: data.address || '', facebook: data.facebook || '', notes: data.notes || '',
-      creditLimitC: data.creditLimitC ?? null, alternateContacts: [],
+      creditLimitC: data.creditLimitC ?? null, careOf: data.careOf ?? null, work: data.work ?? null, alternateContacts: [],
       outstandingC: 0, totalPurchasesC: 0, lastSaleDate: null, paidInstallments: 0, paidOnTime: 0, status: 'ACTIVE',
       createdAt: adapter.serverTime(), createdBy: actor.uid, ...stamp(adapter, actor),
     };
@@ -63,6 +63,11 @@ export async function updateCustomer(adapter, actor, id, data) {
       const v = k === 'creditLimitC' ? (data[k] ?? null) : data[k];
       if (v === undefined) continue;
       if (v !== (c[k] ?? (k === 'creditLimitC' ? null : ''))) { patch[k] = v; if (k !== 'nameLower') changes[k] = { from: c[k] ?? null, to: v }; }
+    }
+    for (const k of ['careOf', 'work']) { // Phase 19 (D-083, D-084): small maps, null = none
+      if (data[k] === undefined) continue;
+      const before = c[k] ?? null, after = data[k] ?? null;
+      if (JSON.stringify(before) !== JSON.stringify(after)) { patch[k] = after; changes[k] = { from: before, to: after }; }
     }
     if (!Object.keys(patch).length) return { changed: false };
     tx.update('customers', id, { ...patch, ...stamp(adapter, actor) });

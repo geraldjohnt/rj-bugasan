@@ -18,6 +18,10 @@ export const WALK_IN = {
 };
 
 const trim = (v) => String(v ?? '').trim();
+
+/** D-084: work detail fields [key, max length]. Form fields are workCompany, workPosition, … */
+export const WORK_FIELDS = [['company', 120], ['position', 80], ['department', 80], ['address', 200], ['payday', 80], ['notes', 500]];
+export const workKey = (k) => 'work' + k[0].toUpperCase() + k.slice(1);
 const PHONE_RE = /^[+()\d][\d\s()+-]{5,24}$/;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -51,6 +55,24 @@ export function validateCustomerForm(form) {
   data.address = trim(form.address);
   data.facebook = trim(form.facebook);
   data.notes = trim(form.notes);
+  // Phase 19 (D-084): optional work details. Only the company is searched; no pay amounts are kept.
+  const work = {};
+  for (const [k, max] of WORK_FIELDS) {
+    work[k] = trim(form[workKey(k)]).replace(k === 'notes' ? /[ \t]+/g : /\s+/g, ' ');
+    if (work[k].length > max) errors[workKey(k)] = `Use ${max} characters or fewer.`;
+  }
+  data.work = WORK_FIELDS.some(([k]) => work[k]) ? work : null;
+
+  // Phase 19 (D-083): optional "Care of" person who orders, receives and pays on the customer's behalf.
+  const co = { name: trim(form.careOfName), contactNumber: trim(form.careOfContact), notes: trim(form.careOfNotes) };
+  if (!co.name && !co.contactNumber && !co.notes) data.careOf = null;
+  else {
+    if (!co.name) errors.careOfName = 'Enter the Care of name, or clear the other Care of fields.';
+    else if (co.name.length > 120) errors.careOfName = 'Use 120 characters or fewer.';
+    checkPhone(co.contactNumber, errors, 'careOfContact', false);
+    if (co.notes.length > 500) errors.careOfNotes = 'Use 500 characters or fewer.';
+    data.careOf = co;
+  }
 
   try {
     const c = parseMoney(form.creditLimit);
@@ -102,11 +124,24 @@ export function assertArchivable(customer) {
 /** Reliability label for a customer (BR-025). */
 export const customerReliability = (c) => reliability(c.paidInstallments || 0, c.paidOnTime || 0);
 
-/** Case-insensitive match on name, contact number, address or alternate contact names. */
+/** The customer's Care of name (D-083), '' when none. */
+export const careOfName = (c) => (c && c.careOf && c.careOf.name) || '';
+
+/** D-084: the customer's work company, '' when none. */
+export const workCompany = (c) => (c && c.work && c.work.company) || '';
+
+/** D-084: distinct values of one work field (company, position) already used on customers, sorted, for suggestions. */
+export function workSuggestions(customers, field = 'company') {
+  const m = new Map();
+  for (const c of customers || []) { const w = trim(c && c.work && c.work[field]); if (w && !m.has(w.toLowerCase())) m.set(w.toLowerCase(), w); }
+  return [...m.values()].sort((a, b) => a.localeCompare(b));
+}
+
+/** Case-insensitive match on name, Care of name, work company, contact number, address or alternate contact names. */
 export function matchesCustomer(c, query) {
   const q = trim(query).toLowerCase();
   if (!q) return true;
   const digits = q.replace(/\D/g, '');
-  return [c.name, c.address, c.type, ...(c.alternateContacts || []).map((a) => a.name)].some((v) => (v || '').toLowerCase().includes(q))
+  return [c.name, careOfName(c), workCompany(c), c.address, c.type, ...(c.alternateContacts || []).map((a) => a.name)].some((v) => (v || '').toLowerCase().includes(q))
     || (digits.length >= 3 && (c.contactNumber || '').replace(/\D/g, '').includes(digits));
 }

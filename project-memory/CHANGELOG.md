@@ -93,3 +93,8 @@
 ## 2026-11-30 (session 16)
 - Planned Phase 18 Members and permissions (Round 15, D-075 … D-081); awaiting approval. No code changed.- Phase 18 approved and built: Settings → Members, per-page permissions (app + rules), See costs & profit, Set password, Delete, sample members (demo), guide section. **Release 0.13.0.**
 
+## 2026-11-30 (session 17) — Phase 19
+- **Customers:** optional **Care of** (name, number, notes) and **Work details** (company, position, department, work address/branch, payday schedule, notes; no pay amounts). Shown on details and as list sub-text; company and position suggested from other customers. Searching by Care of name or company works in Customers, New sale and Opening balance pickers, Collections and Reports.
+- **Reports:** Search on every report except Profit & loss (filters rows and totals); Care of column in Sales, Cash collected and Receivables aging when a shown customer has one; Print / PDF and Export CSV state the search; Receivables aging shows a Due date (earliest unpaid due date).
+- Firestore rules accept `careOf` and `work` on customers; sample data, user guide, tests (unit 183, rules 71, E2E phase19 12 steps).
+- **Release 0.14.0:** `npm run release` + `npm run verify:release` passed; PR created and merged. No APK (not asked).

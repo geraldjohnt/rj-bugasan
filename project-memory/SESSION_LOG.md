@@ -169,3 +169,10 @@
 - **Release 0.13.0:** merged main into the branch, `npm run release` + `npm run verify:release` passed; PR created and merged. No APK (not asked).
 - **Next:** owner steps in FIREBASE_SETUP "Phase 18" (re-publish rules, re-enable sign-up, test one member) — KI-043.
 
+## 2026-11-30 — Session 17: Care of, work details, report search (Phase 19)
+- **Request:** optional "Care of" on customers (details + search only; receipts untouched); then Reports search that also finds Care of, with Print/CSV showing that person's customers; due date on Receivables aging print; work details (company, suggested and searchable; position not searchable; other non-sensitive work details).
+- **Interview:** Round 16 (R16-Q1 … R16-Q24) by click-to-answer questions; decisions D-083 … D-086; user asked for a full release.
+- **Built:** see DEVELOPMENT_PHASES "Phase 19". Found while testing: the report search carried over between report tabs (searching different things); it now resets on tab change. Work-details lines on the details page ran together; now one per line. `tests/e2e/reports.e2e.js` CSV header expectation updated: the sample customers now have a Care of, so the Sales CSV has the new Care of column (intended, D-085).
+- **Tests:** unit 183/183, rules 71/71, E2E phase19 12/12 on `/build`; release checks on `/dist` (see PROJECT_STATUS Releases).
+- **Next:** owner re-publishes rules (FIREBASE_SETUP "Phase 19", KI-045).
+

@@ -137,8 +137,10 @@ export function receivablesAging(rows, today) {
     if (amt <= 0) continue;
     const b = agingBucket(r, today);
     totals[b] += amt;
-    const c = byCustomer.get(r.customerId) || { customerId: r.customerId, customerName: r.customerName, CURRENT: 0, D1_30: 0, D31_60: 0, D61_PLUS: 0, totalC: 0, oldestDue: null, rows: 0 };
+    const c = byCustomer.get(r.customerId) || { customerId: r.customerId, customerName: r.customerName, CURRENT: 0, D1_30: 0, D31_60: 0, D61_PLUS: 0, totalC: 0, oldestDue: null, dueDate: null, rows: 0 };
     c[b] += amt; c.totalC += amt; c.rows += 1;
+    // D-086: earliest unpaid due date — the oldest overdue one, else the next one coming up.
+    if (r.dueDate && (!c.dueDate || compareDates(r.dueDate, c.dueDate) < 0)) c.dueDate = r.dueDate;
     if (r.dueDate && compareDates(r.dueDate, today) < 0 && (!c.oldestDue || compareDates(r.dueDate, c.oldestDue) < 0)) c.oldestDue = r.dueDate;
     byCustomer.set(r.customerId, c);
   }
@@ -208,6 +210,38 @@ export function dailySeries(sales, payments, today, days = 14) {
   return out;
 }
 
+/* ------------------------------------------------------------------ search (Phase 19, D-085) */
+
+const lc = (v) => String(v ?? '').toLowerCase();
+const has = (q, ...vals) => vals.some((v) => lc(v).includes(q));
+
+/**
+ * Keep only the source records matching the search, before a report is built (so its totals cover the matches).
+ * Customer reports (sales, cash, aging) match sale/payment no., the customer's name and — through
+ * matchCustomer(customer, query) — the customer's Care of, company, phone and address. Item and supplier reports
+ * match item name/SKU (and reason) or supplier name/order no. Profit by item is filtered after it is built
+ * (see filterRows). Profit & loss has no search.
+ */
+export function filterReportData(tab, d, query, { customersById = new Map(), matchCustomer = () => false, skuById = new Map() } = {}) {
+  const q = lc(query).trim();
+  if (!q) return d;
+  const cust = (id, name) => has(q, name) || (customersById.has(id) && matchCustomer(customersById.get(id), q));
+  const item = (id, name) => has(q, name, skuById.get(id));
+  if (tab === 'sales') return { ...d, sales: d.sales.filter((s) => has(q, s.id) || cust(s.customerId, s.customerName) || (s.lines || []).some((l) => item(l.itemId, l.itemName))) };
+  if (tab === 'cash') return { ...d, payments: d.payments.filter((p) => has(q, p.id, p.saleId, p.reference) || cust(p.customerId, p.customerName)) };
+  if (tab === 'aging') return { ...d, rows: d.rows.filter((r) => has(q, r.saleId) || cust(r.customerId, r.customerName)) };
+  if (tab === 'inventory') return { ...d, items: d.items.filter((i) => item(i.id, i.name)) };
+  if (tab === 'movements') return { ...d, movements: d.movements.filter((m) => item(m.itemId, m.itemName) || has(q, m.reason)) };
+  if (tab === 'restocks') return { ...d, restocks: d.restocks.filter((r) => has(q, r.id, r.supplierName)) };
+  return d;
+}
+
+/** Profit by item: keep the item rows whose name or SKU matches. */
+export function filterItemRows(rows, query, skuById = new Map()) {
+  const q = lc(query).trim();
+  return q ? rows.filter((r) => has(q, r.itemName, skuById.get(r.itemId))) : rows;
+}
+
 /* ------------------------------------------------------------------ CSV (RQ-039) */
 
 const csvCell = (v) => {
@@ -217,6 +251,9 @@ const csvCell = (v) => {
 };
 
 /** columns: [{ header, value(row) }]. Money columns should return centavosToPlain(...) so spreadsheets read numbers. */
+/** One CSV line with a single cell (e.g. "Search: Juan"), for a heading above a report's table. */
+export const csvLine = (text) => csvCell(text) + '\r\n';
+
 export function toCsv(columns, rows) {
   const lines = [columns.map((c) => csvCell(c.header)).join(',')];
   for (const r of rows) lines.push(columns.map((c) => csvCell(c.value(r))).join(','));

@@ -3,6 +3,9 @@
  * Receivables aging, Inventory valuation, Movements & losses, Restocks by supplier. The customer statement lives on
  * each customer's page (Statement tab). Every report has a date range (where it applies), Print / Save as PDF and
  * CSV export. URL: #/reports/{tab}?from=YYYY-MM-DD&to=YYYY-MM-DD
+ * Phase 19 (D-085, D-086): a Search box (all reports but Profit & loss) that filters the rows and totals, also by a
+ * customer's Care of and company; customer reports get a Care of column when a shown row has one; print and CSV
+ * state the search; Receivables aging shows each customer's earliest unpaid due date.
  */
 import { PageHeader, Panel, Banner, EmptyState, LoadingRows, Tabs, DataTable } from '../../components/Feedback.jsx';
 import { Button } from '../../components/Button.jsx';
@@ -18,14 +21,16 @@ import { ALL_EXPENSE_CATEGORIES } from '../../domain/purchasing.js';
 import {
   presets, monthBounds, periodLabel, salesSummary, profitByItem, profitAndLoss, cashCollected, receivablesAging, inventoryValuation,
   movementReport, restocksBySupplier, AGING, AGING_LABELS, METHOD_ORDER, formatPct, toCsv, csvMoney, csvQty, saleCostC,
+  filterReportData, filterItemRows, csvLine,
 } from '../../domain/reports.js';
+import { matchesCustomer, careOfName } from '../../domain/customers.js';
 import { usePrint, useBusiness } from '../sales/Print.jsx';
 import { usePerm } from '../../auth/AuthContext.jsx';
 
 export const REPORTS = [
   { value: 'sales', label: 'Sales' },
   { value: 'profit', label: 'Profit by item', costs: true },
-  { value: 'pnl', label: 'Profit & loss', costs: true },
+  { value: 'pnl', label: 'Profit & loss', costs: true, noSearch: true },
   { value: 'cash', label: 'Cash collected' },
   { value: 'aging', label: 'Receivables aging', noRange: true },
   { value: 'inventory', label: 'Inventory valuation', noRange: true, costs: true },
@@ -70,7 +75,37 @@ const money = (k) => ({ align: 'right', render: (r) => formatMoney(r[k]), csv: (
 /** D-067: an item's SKU from the loaded items ('' when unknown). */
 const skuOf = (d, itemId) => { const i = (d.items || []).find((x) => x.id === itemId); return (i && i.sku) || ''; };
 
-function buildReport(tab, d, from, to, now) {
+/** What each report's Search looks in (placeholder text). */
+const SEARCH_HINTS = {
+  sales: 'Customer, care of, company, sale no. or item', cash: 'Customer, care of, company, payment or sale no.',
+  aging: 'Customer, care of, company or sale no.', profit: 'Item name or SKU', inventory: 'Item name or SKU',
+  movements: 'Item name, SKU or reason', restocks: 'Supplier or order no.',
+};
+
+/*
+ * D-085: customer reports get a "Care of" column right after the customer column, only when a shown row's customer
+ * has a Care of. The footer (positional) gets an empty cell in the same place.
+ */
+const CUSTOMER_COL = { sales: 'cust', cash: 'cust', aging: 'c' };
+export function addCareOfColumn(tab, report, customersById) {
+  const after = CUSTOMER_COL[tab];
+  if (!report || !after) return report;
+  const coOf = (r) => careOfName(customersById.get(r.customerId));
+  return {
+    ...report,
+    sections: report.sections.map((sec) => {
+      const at = sec.columns.findIndex((c) => c.key === after);
+      if (at < 0 || !sec.rows.some(coOf)) return sec;
+      const col = { key: 'careof', header: 'Care of', className: 'wrap', render: (r) => coOf(r) || '—', csv: (r) => coOf(r) };
+      const columns = [...sec.columns.slice(0, at + 1), col, ...sec.columns.slice(at + 1)];
+      const footer = sec.footer ? [...sec.footer.slice(0, at + 1), '', ...sec.footer.slice(at + 1)] : sec.footer;
+      return { ...sec, columns, footer };
+    }),
+  };
+}
+
+function buildReport(tab, data, from, to, now, search = '', ctx = {}) {
+  const d = filterReportData(tab, data, search, ctx);
   if (tab === 'sales') {
     const s = salesSummary(d.sales, from, to);
     const rows = s.rows.slice().sort((a, b) => (a.saleDate < b.saleDate ? -1 : a.saleDate > b.saleDate ? 1 : a.id.localeCompare(b.id))).map((x) => ({ ...x, chargesC0: x.chargesC || 0, cogs: saleCostC(x), profit: x.totalC - saleCostC(x) }));
@@ -96,7 +131,7 @@ function buildReport(tab, d, from, to, now) {
     };
   }
   if (tab === 'profit') {
-    const rows = profitByItem(d.sales, from, to).map((r) => ({ ...r, id: r.itemId }));
+    const rows = filterItemRows(profitByItem(d.sales, from, to), search, ctx.skuById).map((r) => ({ ...r, id: r.itemId }));
     const t = rows.reduce((a, r) => ({ rev: a.rev + r.revenueC, cogs: a.cogs + r.cogsC }), { rev: 0, cogs: 0 });
     return {
       stats: [['Items sold', rows.length], ['Revenue', formatMoney(t.rev)], ['Cost of goods', formatMoney(t.cogs)], ['Gross profit', formatMoney(t.rev - t.cogs)], ['Other charges', formatMoney(salesSummary(d.sales, from, to).chargesC)]],
@@ -167,16 +202,17 @@ function buildReport(tab, d, from, to, now) {
     const rows = a.customers.map((c) => ({ ...c, id: c.customerId }));
     return {
       stats: [['Receivables', formatMoney(a.totalC)], ['Overdue', formatMoney(a.overdueC)], ['61+ days', formatMoney(a.totals.D61_PLUS)], ['Customers', rows.length]],
-      note: `As of ${formatDate(now)}. Balances without a due date count as Current.`,
+      note: `As of ${formatDate(now)}. Due date is each customer's earliest unpaid due date (the oldest overdue, or else the next one). Balances without a due date count as Current.`,
       sections: [{
         title: 'Receivables aging', rows,
         columns: [
           { key: 'c', header: 'Customer', className: 'wrap', render: (r) => <Link to={`/customers/${r.customerId}/statement`}>{r.customerName}</Link>, csv: (r) => r.customerName },
+          { key: 'due', header: 'Due date', render: (r) => (r.dueDate ? formatDate(r.dueDate) : '—'), csv: (r) => r.dueDate || '' },
           ...AGING.map((b) => ({ key: b, header: AGING_LABELS[b], ...money(b) })),
           { key: 'total', header: 'Total', ...money('totalC') },
           { key: 'days', header: 'Oldest overdue', align: 'right', render: (r) => (r.daysOverdue ? `${r.daysOverdue} days` : '—'), csv: (r) => r.daysOverdue || 0 },
         ],
-        footer: ['Total', ...AGING.map((b) => formatMoney(a.totals[b])), formatMoney(a.totalC), ''],
+        footer: ['Total', '', ...AGING.map((b) => formatMoney(a.totals[b])), formatMoney(a.totalC), ''],
       }],
     };
   }
@@ -264,10 +300,11 @@ function useReportData(adapter, tab, from, to) {
   const expenses = q(need('pnl'), 'expenses', range('date'), `rep-exp-${from}-${to}`);
   const payments = q(need('cash'), 'payments', range('date'), `rep-pay-${from}-${to}`);
   const rows = q(need('aging'), 'installments', { where: [['status', 'in', ['PENDING', 'PARTIAL']]] }, 'collections-open');
-  const items = q(need(['inventory', 'profit', 'movements']), 'items', { orderBy: [['nameLower', 'asc']] }, 'rep-items');
+  const items = q(need(['inventory', 'profit', 'movements', 'sales']), 'items', { orderBy: [['nameLower', 'asc']] }, 'rep-items');
   const movements = q(need('movements'), 'inventoryMovements', range('businessDate'), `rep-mov-${from}-${to}`);
   const restocks = q(need('restocks'), 'restocks', { orderBy: [['orderDate', 'desc']], limit: 1000 }, 'rep-restocks');
-  const all = { sales, expenses, payments, rows, items, movements, restocks };
+  const customers = q(need(['sales', 'cash', 'aging']), 'customers', { orderBy: [['nameLower', 'asc']] }, 'rep-customers');
+  const all = { sales, expenses, payments, rows, items, movements, restocks, customers };
   return {
     data: Object.fromEntries(Object.entries(all).map(([k, v]) => [k, v.rows || []])),
     loading: Object.values(all).some((v) => !v.rows),
@@ -275,13 +312,13 @@ function useReportData(adapter, tab, from, to) {
   };
 }
 
-function ReportDoc({ business, title, period, report }) {
+function ReportDoc({ business, title, period, report, search }) {
   const g = business.general;
   return (
     <article className="doc doc-wide">
       <header className="doc-header">
         <div><div className="doc-business">{g.businessName}</div>{g.address && <div>{g.address}</div>}</div>
-        <div className="doc-title-block"><div className="doc-title">{title}</div><div>{period}</div><div>Printed {formatDate(today())}</div></div>
+        <div className="doc-title-block"><div className="doc-title">{title}</div><div>{period}</div>{search && <div className="doc-search">Search: {search}</div>}<div>Printed {formatDate(today())}</div></div>
       </header>
       <div className="doc-meta">{report.stats.map(([l, v]) => <div key={l}><span>{l}</span>{v}</div>)}</div>
       {report.sections.map((s) => (
@@ -315,7 +352,12 @@ export function ReportsPage({ adapter, tab: tabParam, query }) {
   const business = useBusiness(adapter);
   const [printNode, print] = usePrint();
   const toast = useToast();
-  const built = loading ? null : buildReport(tab, data, from, to, now);
+  const [searchText, setSearch] = React.useState('');
+  React.useEffect(() => { setSearch(''); }, [tab]); // each report searches different things
+  const search = meta.noSearch ? '' : searchText.trim();
+  const customersById = React.useMemo(() => new Map((data.customers || []).map((c) => [c.id, c])), [data.customers]);
+  const skuById = React.useMemo(() => new Map((data.items || []).map((i) => [i.id, i.sku || ''])), [data.items]);
+  const built = loading ? null : addCareOfColumn(tab, buildReport(tab, data, from, to, now, search, { customersById, skuById, matchCustomer: matchesCustomer }), customersById);
   const report = perm.seeCosts ? built : hideCosts(tab, built);
   const period = meta.noRange ? `As of ${formatDate(now)}` : periodLabel(from, to);
   const badRange = !meta.noRange && from > to;
@@ -323,7 +365,7 @@ export function ReportsPage({ adapter, tab: tabParam, query }) {
   function exportCsv() {
     const parts = report.sections.map((s) => (report.sections.length > 1 ? `${s.title}\r\n` : '') + toCsv(s.columns.map((c) => ({ header: c.header, value: c.csv })), s.rows));
     const name = `${meta.label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}_${meta.noRange ? now : `${from}_to_${to}`}.csv`;
-    downloadText(name, parts.join('\r\n'));
+    downloadText(name, (search ? csvLine(`Search: ${search}`) + '\r\n' : '') + parts.join('\r\n'));
     toast({ message: `Exported ${name}` });
   }
 
@@ -331,7 +373,7 @@ export function ReportsPage({ adapter, tab: tabParam, query }) {
     <div className="page stack">
       <PageHeader title="Reports" description={<>{perm.seeCosts ? 'Revenue and profit' : 'Revenue'} by sale date, cash by payment date; cancelled sales and voided payments are left out. Customer statements are on each <Link to="/customers">customer</Link>’s page.</>}
         actions={<div className="button-row">
-          <Button icon="print" onClick={() => print(<ReportDoc business={business} title={meta.label} period={period} report={report} />)} disabled={!report || badRange}>Print / PDF</Button>
+          <Button icon="print" onClick={() => print(<ReportDoc business={business} title={meta.label} period={period} report={report} search={search} />)} disabled={!report || badRange}>Print / PDF</Button>
           <Button icon="download" onClick={exportCsv} disabled={!report || badRange}>Export CSV</Button>
         </div>} />
       {error && <Banner tone="danger">{errorMessage(error)}</Banner>}
@@ -344,17 +386,21 @@ export function ReportsPage({ adapter, tab: tabParam, query }) {
             <TextField label="From" type="date" value={from} onChange={(e) => isValidDate(e.target.value) && go(tab, e.target.value, to)} />
             <TextField label="To" type="date" value={to} onChange={(e) => isValidDate(e.target.value) && go(tab, from, e.target.value)} />
           </>}
+          {!meta.noSearch && <TextField label="Search" className="toolbar-search" type="search" value={searchText} onChange={(e) => setSearch(e.target.value)} placeholder={SEARCH_HINTS[tab]} />}
           <span className="toolbar-end">{!meta.noRange && period}</span>
         </div>
         {badRange && <div className="panel-body"><Banner tone="warning">“From” is after “To”.</Banner></div>}
       </Panel>
       {!report ? <LoadingRows label="Loading report" /> : <>
         <div className="stat-strip">{report.stats.map(([l, v]) => <div className="stat" key={l}><div className="stat-label">{l}</div><div className="stat-value">{v}</div></div>)}</div>
+        {search && <p className="small report-note">Showing only matches for “{search}”; the figures above count these rows only.</p>}
         {report.note && <p className="muted small report-note">{report.note}</p>}
         {report.sections.map((s) => (
           <Panel key={s.title} title={s.title} flush>
             <DataTable caption={s.title} columns={s.columns} rows={s.rows} rowClassName={s.rowClassName} footer={s.rows.length ? s.footer : null}
-              empty={<EmptyState icon="reports" title={s.empty || 'Nothing in this period'}>{meta.noRange ? null : 'Choose another period.'}</EmptyState>} />
+              empty={search
+                ? <EmptyState icon="search" title="No matches">Nothing matches “{search}”. Change the search{meta.noRange ? '' : ' or period'}.</EmptyState>
+                : <EmptyState icon="reports" title={s.empty || 'Nothing in this period'}>{meta.noRange ? null : 'Choose another period.'}</EmptyState>} />
           </Panel>
         ))}
       </>}

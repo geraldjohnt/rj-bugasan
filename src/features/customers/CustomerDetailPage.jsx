@@ -113,6 +113,17 @@ export function CustomerDetailPage({ adapter, id, tab = 'summary' }) {
               <div><dt>Email</dt><dd>{c.email || '—'}</dd></div>
               <div><dt>Facebook</dt><dd>{c.facebook || '—'}</dd></div>
               <div className="span-2"><dt>Address</dt><dd>{c.address || '—'}</dd></div>
+              {!c.system && <div className="span-2"><dt>Work details</dt><dd>{c.work
+                ? <span className="detail-lines">
+                  {[c.work.company, c.work.position, c.work.department && `${c.work.department} dept.`].filter(Boolean).length > 0
+                    && <span>{[c.work.company, c.work.position, c.work.department && `${c.work.department} dept.`].filter(Boolean).join(' · ')}</span>}
+                  {c.work.address && <span>{c.work.address}</span>}
+                  {c.work.payday && <span>Payday: {c.work.payday}</span>}
+                  {c.work.notes && <span className="muted">{c.work.notes}</span>}</span>
+                : '—'}</dd></div>}
+              {!c.system && <div className="span-2"><dt>Care of</dt><dd>{c.careOf
+                ? <span className="care-of">{c.careOf.name}{c.careOf.contactNumber && <span> · {c.careOf.contactNumber}</span>}{c.careOf.notes && <span className="muted"> · {c.careOf.notes}</span>}</span>
+                : '—'}</dd></div>}
               {!c.system && <div className="span-2"><dt>Map pin</dt><dd>{c.location
                 ? <span className="location-inline"><span className="mono">{formatLatLng(c.location)}</span>{c.location.note && <span className="muted">· {c.location.note}</span>}<MapLinks location={c.location} /></span>
                 : <><span className="muted">Not set. </span><Link to={`/customers/${id}/photos`}>Set location</Link></>}</dd></div>}
