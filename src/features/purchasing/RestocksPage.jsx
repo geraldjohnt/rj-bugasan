@@ -6,7 +6,7 @@ import { Combobox } from '../../components/Combobox.jsx';
 import { useToast } from '../../components/Toast.jsx';
 import { Link, navigate } from '../../app/router.jsx';
 import { useOnline } from '../../app/useOnline.js';
-import { useAuth } from '../../auth/AuthContext.jsx';
+import { useAuth, usePerm } from '../../auth/AuthContext.jsx';
 import { useQuery, useDoc, actorOf, errorMessage } from '../../data/useData.js';
 import { createRestock, updateRestock } from '../../data/purchasingService.js';
 import { formatMoney, centavosToPlain, parseMoney } from '../../domain/money.js';
@@ -19,6 +19,7 @@ import { RestocksTable, SupplierFormDialog } from './PurchasingParts.jsx';
 import { ItemFormDialog } from '../inventory/InventoryDialogs.jsx';
 
 export function RestocksPage({ adapter }) {
+  const perm = usePerm();
   const [limit, setLimit] = React.useState(300);
   const { rows, error } = useQuery(adapter, 'restocks', { orderBy: [['orderDate', 'desc']], limit }, `restocks-${limit}`);
   const [search, setSearch] = React.useState('');
@@ -38,7 +39,7 @@ export function RestocksPage({ adapter }) {
   return (
     <div className="page stack">
       <PageHeader title="Restocks" description="Orders from suppliers. Stock goes up only when you receive the goods."
-        actions={<Button variant="primary" icon="plus" onClick={() => navigate('/restocks/new')} disabled={!online}>New restock</Button>} />
+        actions={perm.can('restocks', 'add') && <Button variant="primary" icon="plus" onClick={() => navigate('/restocks/new')} disabled={!online}>New restock</Button>} />
       {error && <Banner tone="danger">{errorMessage(error)}</Banner>}
       <div className="stat-strip">
         <div className="stat"><div className="stat-label">Open orders</div><div className="stat-value">{rows ? open.length : '—'}</div></div>
@@ -59,7 +60,7 @@ export function RestocksPage({ adapter }) {
           <RestocksTable rows={shown} today={now}
             empty={all.length
               ? <EmptyState icon="search" title="No matching restocks">Change the search or filters.</EmptyState>
-              : <EmptyState icon="restocks" title="No restocks yet" action={<div className="button-row"><Button variant="primary" icon="plus" onClick={() => navigate('/restocks/new')} disabled={!online}>New restock</Button></div>}>
+              : <EmptyState icon="restocks" title="No restocks yet" action={perm.can('restocks', 'add') ? <div className="button-row"><Button variant="primary" icon="plus" onClick={() => navigate('/restocks/new')} disabled={!online}>New restock</Button></div> : null}>
                   Record what you order from suppliers, then receive it when it arrives.</EmptyState>} />
         )}
         {rows && rows.length >= limit && <div className="list-more"><Button size="sm" onClick={() => setLimit(limit + 300)}>Show more</Button></div>}
@@ -73,6 +74,7 @@ const newLine = (o = {}) => ({ key: ++lineKey, itemId: '', qty: '', unitCost: ''
 
 /** New order (id absent) or edit an open order (BR-061). */
 export function RestockFormPage({ adapter, id, supplierId: presetSupplier }) {
+  const perm = usePerm();
   const auth = useAuth();
   const toast = useToast();
   const online = useOnline();
@@ -135,7 +137,7 @@ export function RestockFormPage({ adapter, id, supplierId: presetSupplier }) {
             <TextField label="Order date" type="date" required value={form.orderDate} onChange={set('orderDate')} error={errors.orderDate} />
             <TextField label="Expected delivery" type="date" value={form.expectedDate} onChange={set('expectedDate')} error={errors.expectedDate} help="Shown on the calendar." />
           </div>
-          <div className="button-row"><Button size="sm" icon="plus" onClick={() => setAddingSupplier(true)} disabled={!online}>New supplier</Button></div>
+          {perm.can('suppliers', 'add') && <div className="button-row"><Button size="sm" icon="plus" onClick={() => setAddingSupplier(true)} disabled={!online}>New supplier</Button></div>}
         </Panel>
         <Panel title="Items" flush>
           <div className="sale-lines">
@@ -162,7 +164,7 @@ export function RestockFormPage({ adapter, id, supplierId: presetSupplier }) {
           {errors.lines && <div className="panel-body"><Banner tone="danger">{errors.lines}</Banner></div>}
           <div className="panel-footer">
             <Button size="sm" icon="plus" onClick={() => setLines((ls) => [...ls, newLine()])}>Add line</Button>
-            <Button size="sm" icon="plus" onClick={() => setAddingItem(true)} disabled={!online || !items}>New item</Button>
+            {perm.can('items', 'add') && <Button size="sm" icon="plus" onClick={() => setAddingItem(true)} disabled={!online || !items}>New item</Button>}
             <span className="footer-total"><span>Order total</span><strong>{formatMoney(data.totalCostC)}</strong></span>
           </div>
         </Panel>

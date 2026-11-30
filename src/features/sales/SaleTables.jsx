@@ -7,6 +7,7 @@ import { formatDate, daysBetween } from '../../domain/dates.js';
 import { isOverdue, remainingOf } from '../../domain/allocation.js';
 import { METHOD_LABELS, FULFILLMENT_LABELS, PAYMENT_STATUS_LABELS, TERMS_LABELS } from '../../domain/sales.js';
 import { promiseHistory, openPromise, promisesOf, PROMISE_LABELS } from '../../domain/promises.js';
+import { usePerm } from '../../auth/AuthContext.jsx';
 
 export { ReliabilityBadge } from '../customers/CustomerBadges.jsx';
 
@@ -43,6 +44,7 @@ export function SalesTable({ rows, showCustomer = true, empty }) {
 }
 
 export function PaymentsTable({ rows, showSale = true, showCustomer = false, onAction, empty }) {
+  const perm = usePerm();
   const columns = [
     { key: 'no', header: 'Payment', className: 'key-col', render: (p) => <>{p.id}<span className="cell-sub">{formatDate(p.date)}</span></> },
     ...(showSale ? [{ key: 'sale', header: 'Sale', render: (p) => <Link to={`/sales/${p.saleId}`}>{p.saleId}</Link> }] : []),
@@ -55,7 +57,7 @@ export function PaymentsTable({ rows, showSale = true, showCustomer = false, onA
       : <Badge tone="success">Received</Badge>) },
     ...(onAction ? [{ key: 'actions', header: '', align: 'right', render: (p) => (p.status === 'ACTIVE'
       ? <span className="row-actions"><IconButton icon="print" label={`Print receipt ${p.id}`} size="sm" onClick={() => onAction('print', p)} />
-          {!p.atSale && <IconButton icon="undo" label={`Void ${p.id}`} size="sm" onClick={() => onAction('void', p)} />}</span>
+          {!p.atSale && perm.can('payments', 'delete') && <IconButton icon="undo" label={`Void ${p.id}`} size="sm" onClick={() => onAction('void', p)} />}</span>
       : null) }] : []),
   ];
   return <DataTable caption="Payments" columns={columns} rows={rows} empty={empty} rowClassName={(p) => (p.status === 'VOIDED' ? 'is-muted' : '')} />;
@@ -71,6 +73,7 @@ export function PromiseLines({ row, today }) {
 }
 
 export function ScheduleTable({ rows, today, showSale = false, showCustomer = false, empty, onAddPromise }) {
+  const perm = usePerm();
   const columns = [
     { key: 'no', header: '#', render: (r) => (r.kind === 'OPEN_BALANCE' ? 'Balance' : `${r.no} of ${r.count}`) },
     ...(showSale ? [{ key: 'sale', header: 'Sale', render: (r) => <Link to={`/sales/${r.saleId}`}>{r.saleId}</Link> }] : []),
@@ -82,7 +85,7 @@ export function ScheduleTable({ rows, today, showSale = false, showCustomer = fa
     { key: 'status', header: 'Status', render: (r) => <><RowStatusBadge row={r} today={today} />{r.paidDate && <span className="cell-sub">Paid {formatDate(r.paidDate)}</span>}</> },
     { key: 'promise', header: 'Promised', className: 'wrap', render: (r) => <>
       <PromiseLines row={r} today={today} />
-      {onAddPromise && (r.status === 'PENDING' || r.status === 'PARTIAL') && !openPromise(r, today)
+      {onAddPromise && perm.can('payments', 'add') && (r.status === 'PENDING' || r.status === 'PARTIAL') && !openPromise(r, today)
         && <Button size="sm" variant="ghost" icon="calendar" onClick={() => onAddPromise(r)}>Add promise</Button>}
       {!promisesOf(r).length && !onAddPromise && <span className="muted">—</span>}
     </> },

@@ -4,7 +4,7 @@ import { Button } from '../../components/Button.jsx';
 import { TextField, SelectField } from '../../components/Field.jsx';
 import { Link, navigate } from '../../app/router.jsx';
 import { useOnline } from '../../app/useOnline.js';
-import { useAuth } from '../../auth/AuthContext.jsx';
+import { useAuth, usePerm } from '../../auth/AuthContext.jsx';
 import { useQuery, actorOf, errorMessage } from '../../data/useData.js';
 import { ensureWalkIn } from '../../data/customerService.js';
 import { formatMoney } from '../../domain/money.js';
@@ -32,6 +32,7 @@ export function useCustomers(adapter) {
 const overLimit = (c) => c.creditLimitC != null && (c.outstandingC || 0) > c.creditLimitC;
 
 export function CustomersPage({ adapter }) {
+  const perm = usePerm();
   const online = useOnline();
   const { customers, error } = useCustomers(adapter);
   const [search, setSearch] = React.useState('');
@@ -62,7 +63,7 @@ export function CustomersPage({ adapter }) {
   return (
     <div className="page stack">
       <PageHeader title="Customers" description="Registered customers, their balances and how reliably they pay."
-        actions={<Button variant="primary" icon="addCustomer" onClick={() => setAdding(true)} disabled={!online}>Add customer</Button>} />
+        actions={perm.can('customers', 'add') && <Button variant="primary" icon="addCustomer" onClick={() => setAdding(true)} disabled={!online}>Add customer</Button>} />
       {error && <Banner tone="danger">{errorMessage(error)}</Banner>}
       <div className="stat-strip">
         <div className="stat"><div className="stat-label">Active customers</div><div className="stat-value">{customers ? active.length : '—'}</div></div>
@@ -85,7 +86,7 @@ export function CustomersPage({ adapter }) {
           <DataTable caption="Customers" columns={columns} rows={registered.length ? rows : []} rowClassName={(c) => (c.status === 'ARCHIVED' || c.system ? 'is-muted' : '')}
             empty={registered.length
               ? <EmptyState icon="search" title="No matching customers">Change the search or filters.</EmptyState>
-              : <EmptyState icon="customers" title="No customers yet" action={<div className="button-row"><Button variant="primary" icon="addCustomer" onClick={() => setAdding(true)} disabled={!online}>Add customer</Button></div>}>
+              : <EmptyState icon="customers" title="No customers yet" action={perm.can('customers', 'add') ? <div className="button-row"><Button variant="primary" icon="addCustomer" onClick={() => setAdding(true)} disabled={!online}>Add customer</Button></div> : null}>
                   Add your first customer (or load sample data under Settings → System).
                 </EmptyState>} />
         )}

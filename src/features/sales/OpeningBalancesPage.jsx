@@ -11,7 +11,7 @@ import { Combobox } from '../../components/Combobox.jsx';
 import { useToast } from '../../components/Toast.jsx';
 import { navigate } from '../../app/router.jsx';
 import { useOnline } from '../../app/useOnline.js';
-import { useAuth } from '../../auth/AuthContext.jsx';
+import { useAuth, usePerm } from '../../auth/AuthContext.jsx';
 import { useQuery, actorOf, errorMessage } from '../../data/useData.js';
 import { createOpeningBalance } from '../../data/openingBalanceService.js';
 import { validateOpeningBalanceForm, splitEvenly, OB_MAX_ROWS } from '../../domain/openingBalance.js';
@@ -108,6 +108,7 @@ export function OpeningBalanceDialog({ open, onClose, adapter, customerId: prese
 }
 
 export function OpeningBalancesPage({ adapter }) {
+  const perm = usePerm();
   const online = useOnline();
   const [adding, setAdding] = React.useState(false);
   const { rows, error } = useQuery(adapter, 'sales', { where: [['kind', '==', 'OPENING_BALANCE']] }, 'opening-balances');
@@ -117,7 +118,7 @@ export function OpeningBalancesPage({ adapter }) {
   return (
     <div className="page stack">
       <PageHeader title="Opening balances" description="Amounts customers still owed from your old records when you started using this system. Collect them from Collections like any balance. Opening stock is entered on each item."
-        actions={<Button variant="primary" icon="plus" onClick={() => setAdding(true)} disabled={!online}>Add opening balance</Button>} />
+        actions={perm.can('openingBalances', 'add') && <Button variant="primary" icon="plus" onClick={() => setAdding(true)} disabled={!online}>Add opening balance</Button>} />
       {error && <Banner tone="danger">{errorMessage(error)}</Banner>}
       <div className="stat-strip">
         <div className="stat"><div className="stat-label">Entries</div><div className="stat-value">{rows ? active.length : '—'}</div></div>
@@ -128,7 +129,7 @@ export function OpeningBalancesPage({ adapter }) {
       <Panel flush>
         {!rows ? <LoadingRows label="Loading opening balances" /> : (
           <SalesTable rows={all}
-            empty={<EmptyState icon="statement" title="No opening balances yet" action={<Button variant="primary" icon="plus" onClick={() => setAdding(true)} disabled={!online}>Add opening balance</Button>}>
+            empty={<EmptyState icon="statement" title="No opening balances yet" action={perm.can('openingBalances', 'add') ? <Button variant="primary" icon="plus" onClick={() => setAdding(true)} disabled={!online}>Add opening balance</Button> : null}>
               Enter each customer who still owes from before, with the remaining amount and due dates.</EmptyState>} />
         )}
       </Panel>

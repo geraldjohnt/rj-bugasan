@@ -260,3 +260,21 @@ async function loadPurchasing(adapter, actor, asOf, itemIds) {
   }
   return { suppliers, restocks, expenses, events };
 }
+
+// Phase 18 (D-081) — sample members, demo mode only (never real logins). Password for both: demo1234.
+export const SAMPLE_MEMBERS = [
+  { displayName: 'Ana (cashier)', username: 'cashier', permissions: { dashboard: { view: true }, sales: { view: true, add: true }, payments: { view: true, add: true }, customers: { view: true, add: true, edit: true }, calendar: { view: true } } },
+  { displayName: 'Ben (stock)', username: 'stockman', permissions: { items: { view: true, add: true, edit: true }, restocks: { view: true, add: true, edit: true }, suppliers: { view: true, add: true, edit: true } } },
+];
+/** Adds the sample members through the demo auth service; skips usernames already used. Returns the number added. */
+export async function loadSampleMembers(authService, actor) {
+  if (!authService || authService.kind !== 'demo') return 0;
+  const taken = new Set((await authService.listMembers()).map((m) => m.username));
+  let added = 0;
+  for (const m of SAMPLE_MEMBERS) {
+    if (taken.has(m.username)) continue;
+    try { await authService.addMember({ ...m, password: 'demo1234' }, actor); added++; }
+    catch (e) { if (e.code !== 'USERNAME_TAKEN') throw e; }   // a deleted sample member keeps its username
+  }
+  return added;
+}

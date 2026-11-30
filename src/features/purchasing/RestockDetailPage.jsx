@@ -12,7 +12,7 @@ import { TextField } from '../../components/Field.jsx';
 import { useToast } from '../../components/Toast.jsx';
 import { Link, navigate } from '../../app/router.jsx';
 import { useOnline } from '../../app/useOnline.js';
-import { useAuth } from '../../auth/AuthContext.jsx';
+import { useAuth, usePerm } from '../../auth/AuthContext.jsx';
 import { useDoc, useQuery, actorOf, errorMessage } from '../../data/useData.js';
 import { receiveRestock, cancelRestock, closeRestock, editReceipt } from '../../data/purchasingService.js';
 import { formatMoney, parseMoney, centavosToPlain } from '../../domain/money.js';
@@ -241,6 +241,7 @@ function ReasonDialog({ open, onClose, title, intro, label, confirmLabel, tone =
 export { ReasonDialog };
 
 export function RestockDetailPage({ adapter, id }) {
+  const perm = usePerm();
   const { doc: r, error } = useDoc(adapter, 'restocks', id);
   const { rows: items } = useQuery(adapter, 'items', { orderBy: [['nameLower', 'asc']] }, 'restock-items');
   const auth = useAuth();
@@ -272,7 +273,7 @@ export function RestockDetailPage({ adapter, id }) {
     { key: 'by', header: 'By', render: (rc) => <>{rc.byName || '—'}{rc.edited && <span className="cell-sub">Edited {formatDate(rc.edited.at.slice(0, 10))}</span>}</> },
     { key: 'value', header: 'Value', align: 'right', render: (rc) => formatMoney(rc.lines.reduce((s, l) => s + lineCost(l.qtyH, l.unitCostC), 0)) },
     { key: 'actions', header: '', align: 'right', render: (rc) => (r.status !== 'CANCELLED' && rc.batchId
-      ? <Button size="sm" icon="edit" onClick={() => setEditing(rc.batchId)} disabled={!online}>Edit</Button> : null) },
+      && perm.can('restocks', 'edit') ? <Button size="sm" icon="edit" onClick={() => setEditing(rc.batchId)} disabled={!online}>Edit</Button> : null) },
   ];
   const editingReceipt = editing && (r.receipts || []).find((x) => x.batchId === editing);
   return (
@@ -281,10 +282,10 @@ export function RestockDetailPage({ adapter, id }) {
       <PageHeader title={<span className="page-title-row">{r.id}<RestockStatusBadge restock={r} today={today()} /></span>}
         description={<>From <Link to={`/suppliers/${r.supplierId}`}>{r.supplierName}</Link> · ordered {formatDate(r.orderDate)}{r.expectedDate ? ` · expected ${formatDate(r.expectedDate)}` : ''}</>}
         actions={open && <div className="button-row">
-          <Button variant="primary" icon="receive" onClick={() => setDialog('receive')} disabled={!online || !items}>Receive goods</Button>
-          <Button icon="edit" onClick={() => navigate(`/restocks/${id}/edit`)} disabled={!online}>Edit order</Button>
-          {r.status === 'ORDERED' && <Button icon="cancel" onClick={() => setDialog('cancel')} disabled={!online}>Cancel order</Button>}
-          {r.status === 'PARTIALLY_RECEIVED' && <Button icon="close2" onClick={() => setDialog('close')} disabled={!online}>Close order</Button>}
+          {perm.can('restocks', 'edit') && <Button variant="primary" icon="receive" onClick={() => setDialog('receive')} disabled={!online || !items}>Receive goods</Button>}
+          {perm.can('restocks', 'edit') && <Button icon="edit" onClick={() => navigate(`/restocks/${id}/edit`)} disabled={!online}>Edit order</Button>}
+          {r.status === 'ORDERED' && perm.can('restocks', 'delete') && <Button icon="cancel" onClick={() => setDialog('cancel')} disabled={!online}>Cancel order</Button>}
+          {r.status === 'PARTIALLY_RECEIVED' && perm.can('restocks', 'edit') && <Button icon="close2" onClick={() => setDialog('close')} disabled={!online}>Close order</Button>}
         </div>} />
       {r.status === 'CANCELLED' && <Banner tone="warning">Cancelled: {r.cancel && r.cancel.reason}</Banner>}
       {r.closed && <Banner tone="info">Closed without the rest of the goods: {r.closed.reason}</Banner>}

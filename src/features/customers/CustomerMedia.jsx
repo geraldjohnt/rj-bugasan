@@ -11,7 +11,7 @@ import { TextField } from '../../components/Field.jsx';
 import { Icon } from '../../components/Icon.jsx';
 import { useToast } from '../../components/Toast.jsx';
 import { useOnline } from '../../app/useOnline.js';
-import { useAuth } from '../../auth/AuthContext.jsx';
+import { useAuth, usePerm } from '../../auth/AuthContext.jsx';
 import { actorOf, errorMessage } from '../../data/useData.js';
 import { savePhoto, deletePhoto, setMainPhoto, getPhoto, setLocation } from '../../data/customerService.js';
 import { PHOTO_SLOTS, PHOTO_LABELS, mainSlotOf, avatarOf, parseLocation, validLatLng, roundCoord, formatLatLng, googleMapsUrl, googleDirectionsUrl } from '../../domain/customerMedia.js';
@@ -42,6 +42,7 @@ function PickButton({ label, icon, camera = false, onFile, disabled, variant = '
 }
 
 export function PhotosSection({ adapter, customer }) {
+  const perm = usePerm();
   const auth = useAuth();
   const toast = useToast();
   const online = useOnline();
@@ -49,7 +50,7 @@ export function PhotosSection({ adapter, customer }) {
   const [error, setError] = React.useState(null);
   const [viewing, setViewing] = React.useState(null); // slot
   const [deleting, setDeleting] = React.useState(null);
-  const canEdit = online && !customer.system;
+  const canEdit = online && !customer.system && perm.can('customers', 'edit');
   const main = mainSlotOf(customer);
   const photos = customer.photos || {};
 
@@ -140,6 +141,7 @@ export function MapLinks({ location, size = 'sm' }) {
 }
 
 export function LocationSection({ adapter, customer }) {
+  const perm = usePerm();
   const auth = useAuth();
   const toast = useToast();
   const online = useOnline();
@@ -158,7 +160,7 @@ export function LocationSection({ adapter, customer }) {
           <LeafletMap key={`${loc.lat},${loc.lng}`} markers={markers} height={260} label={`Map pin of ${customer.name}`} />
         </>
       ) : <p className="muted">No map pin yet. Set it on the map, with your phone's location, or by pasting a Google Maps link.</p>}
-      {!customer.system && (
+      {!customer.system && perm.can('customers', 'edit') && (
         <div className="button-row">
           <Button icon="pin" onClick={() => setEditing(true)} disabled={!online}>{loc ? 'Move pin' : 'Set location'}</Button>
           {loc && <Button variant="ghost" icon="trash" onClick={() => setRemoving(true)} disabled={!online}>Remove pin</Button>}

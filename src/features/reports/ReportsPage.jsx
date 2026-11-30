@@ -20,17 +20,38 @@ import {
   movementReport, restocksBySupplier, AGING, AGING_LABELS, METHOD_ORDER, formatPct, toCsv, csvMoney, csvQty, saleCostC,
 } from '../../domain/reports.js';
 import { usePrint, useBusiness } from '../sales/Print.jsx';
+import { usePerm } from '../../auth/AuthContext.jsx';
 
 export const REPORTS = [
   { value: 'sales', label: 'Sales' },
-  { value: 'profit', label: 'Profit by item' },
-  { value: 'pnl', label: 'Profit & loss' },
+  { value: 'profit', label: 'Profit by item', costs: true },
+  { value: 'pnl', label: 'Profit & loss', costs: true },
   { value: 'cash', label: 'Cash collected' },
   { value: 'aging', label: 'Receivables aging', noRange: true },
-  { value: 'inventory', label: 'Inventory valuation', noRange: true },
+  { value: 'inventory', label: 'Inventory valuation', noRange: true, costs: true },
   { value: 'movements', label: 'Movements & losses' },
   { value: 'restocks', label: 'Restocks by supplier' },
 ];
+
+/*
+ * Phase 18 (D-079): without "See costs & profit" the cost-only reports are hidden and the others lose their
+ * cost, profit and value columns and figures (screen, print and CSV alike).
+ */
+const COST_COLUMNS = { sales: ['cogs', 'profit'], movements: ['v', 'in', 'out'], restocks: ['v'] };
+const COST_STATS = /profit|cost|loss|value/i;
+export function hideCosts(tab, report) {
+  if (!report) return report;
+  const drop = COST_COLUMNS[tab] || [];
+  return {
+    ...report,
+    stats: (report.stats || []).filter(([label]) => !COST_STATS.test(label)),
+    note: tab === 'movements' ? null : report.note,
+    sections: report.sections.map((sec) => {
+      const keep = sec.columns.map((c) => !drop.includes(c.key));
+      return { ...sec, columns: sec.columns.filter((c, i) => keep[i]), footer: sec.footer ? sec.footer.filter((f, i) => keep[i]) : sec.footer };
+    }),
+  };
+}
 
 /** Download text as a file (works from file:// in Chromium, Edge and Firefox). */
 export function downloadText(filename, text, type = 'text/csv;charset=utf-8') {
@@ -280,7 +301,9 @@ function ReportDoc({ business, title, period, report }) {
 
 export function ReportsPage({ adapter, tab: tabParam, query }) {
   const now = today();
-  const tab = REPORTS.some((r) => r.value === tabParam) ? tabParam : 'sales';
+  const perm = usePerm();
+  const shownReports = REPORTS.filter((r) => perm.seeCosts || !r.costs);
+  const tab = shownReports.some((r) => r.value === tabParam) ? tabParam : 'sales';
   const meta = REPORTS.find((r) => r.value === tab);
   const month = monthBounds(now);
   const from = isValidDate(query.from) ? query.from : month.from;
@@ -292,7 +315,8 @@ export function ReportsPage({ adapter, tab: tabParam, query }) {
   const business = useBusiness(adapter);
   const [printNode, print] = usePrint();
   const toast = useToast();
-  const report = loading ? null : buildReport(tab, data, from, to, now);
+  const built = loading ? null : buildReport(tab, data, from, to, now);
+  const report = perm.seeCosts ? built : hideCosts(tab, built);
   const period = meta.noRange ? `As of ${formatDate(now)}` : periodLabel(from, to);
   const badRange = !meta.noRange && from > to;
 
@@ -305,14 +329,14 @@ export function ReportsPage({ adapter, tab: tabParam, query }) {
 
   return (
     <div className="page stack">
-      <PageHeader title="Reports" description={<>Revenue and profit by sale date, cash by payment date; cancelled sales and voided payments are left out. Customer statements are on each <Link to="/customers">customer</Link>’s page.</>}
+      <PageHeader title="Reports" description={<>{perm.seeCosts ? 'Revenue and profit' : 'Revenue'} by sale date, cash by payment date; cancelled sales and voided payments are left out. Customer statements are on each <Link to="/customers">customer</Link>’s page.</>}
         actions={<div className="button-row">
           <Button icon="print" onClick={() => print(<ReportDoc business={business} title={meta.label} period={period} report={report} />)} disabled={!report || badRange}>Print / PDF</Button>
           <Button icon="download" onClick={exportCsv} disabled={!report || badRange}>Export CSV</Button>
         </div>} />
       {error && <Banner tone="danger">{errorMessage(error)}</Banner>}
       <Panel flush>
-        <Tabs label="Reports" tabs={REPORTS.map((r) => ({ value: r.value, label: r.label }))} value={tab} onChange={(t) => go(t)} />
+        <Tabs label="Reports" tabs={shownReports.map((r) => ({ value: r.value, label: r.label }))} value={tab} onChange={(t) => go(t)} />
         <div className="toolbar">
           {meta.noRange ? <span className="muted">{period}</span> : <>
             <SelectField label="Period" value={preset} onChange={(e) => { const p = ps.find((x) => x.value === e.target.value); if (p) go(tab, p.from, p.to); }}

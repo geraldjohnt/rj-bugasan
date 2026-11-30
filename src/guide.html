@@ -54,6 +54,7 @@
   <li><a href="#backup">Backup and restore</a></li>
   <li><a href="#activity">Activity log</a></li>
   <li><a href="#settings">Settings and security</a></li>
+  <li><a href="#members">Members and permissions</a></li>
   <li><a href="#trouble">Troubleshooting</a></li>
 </ol></nav>
 
@@ -175,17 +176,31 @@
 
 <h2 id="settings">13. Settings and security</h2>
 <ul>
-  <li><strong>General:</strong> business details, idle-lock minutes. <strong>Sales:</strong> numbering, installment defaults, receipt footer and <strong>Receipt paper size</strong>. <strong>Appearance:</strong> light/dark theme, density (spacing) and sidebar labels. <strong>Account:</strong> your sign-in details. <strong>System:</strong> version, database connection, sample data.</li>
+  <li><strong>General:</strong> business details, idle-lock minutes. <strong>Sales:</strong> numbering, installment defaults, receipt footer and <strong>Receipt paper size</strong>. <strong>Appearance:</strong> light/dark theme, density (spacing) and sidebar labels. <strong>Account:</strong> your sign-in details. <strong>Members:</strong> people who may use the system (admin only, see below). <strong>System:</strong> version, database connection, sample data.</li>
   <li>Change your password from the menu under your name (top right). Use a strong password and do not share it.</li>
   <li>The app folder can be copied to another PC; everyone signs in to the same online database.</li>
 </ul>
 
-<h2 id="trouble">14. Troubleshooting</h2>
+<h2 id="members">14. Members and permissions</h2>
+<p>The admin (username <strong>rjbugasan</strong>) can let other people use the system. Settings → <strong>Members</strong> is visible only to the admin.</p>
+<ul>
+  <li><strong>Add member:</strong> type the person's name, a username and a password, then tick what they may do on each page: <strong>View</strong>, <strong>Add</strong>, <strong>Edit</strong>, <strong>Delete</strong>. A page without View is hidden from their menu; buttons they may not use are hidden. New members start with nothing ticked. The hint under each page name says what Add, Edit and Delete mean there (for example, Sales → Delete = cancel a sale; Collections &amp; payments → Delete = void a payment).</li>
+  <li><strong>See costs &amp; profit</strong> (off by default) shows cost prices, stock value, margins, gross and net profit and the cost reports. Restock orders always show their purchase costs to members who can open Restocks.</li>
+  <li><strong>Edit</strong> changes the name and permissions; untick <strong>Can sign in</strong> to switch someone off for a while. Changes apply right away.</li>
+  <li><strong>Set password</strong> gives a member a new password without knowing the old one. They are signed out everywhere and sign in again with the new password. Members have no recovery email: if they forget their password, the admin sets a new one.</li>
+  <li><strong>Delete</strong> stops the member's sign-in and removes them from the list. Their name stays on the sales and payments they recorded, and the username cannot be used again.</li>
+  <li>Members, Backup &amp; restore and Settings → System are for the admin only. Every member can change their own password and appearance.</li>
+  <li>Only add people you trust: the database checks each permission, but stock and balance totals are kept correct by the app.</li>
+</ul>
+
+<h2 id="trouble">15. Troubleshooting</h2>
 <table>
   <tr><th>Problem</th><th>What to do</th></tr>
   <tr><td>"You do not have permission…"</td><td>The database rules are not published or are out of date. Ask your administrator to publish <code>firestore.rules</code> (see the go-live checklist).</td></tr>
   <tr><td>"The database needs an index…"</td><td>Publish <code>firestore.indexes.json</code>; new indexes take a few minutes to build.</td></tr>
   <tr><td>Offline banner, cannot save</td><td>Check the internet connection. Saving resumes automatically once you are back online.</td></tr>
+  <tr><td>"You don't have access to this page"</td><td>Your member account does not have View for that page. Ask the admin (Settings → Members).</td></tr>
+  <tr><td>Adding a member fails with "Enable create (sign-up)"</td><td>In the Firebase console: Authentication → Settings → User actions → tick <strong>Enable create (sign-up)</strong> (FIREBASE_SETUP "Phase 18").</td></tr>
   <tr><td>Locked screen</td><td>Enter your password. This happens after the idle time set in Settings → General.</td></tr>
   <tr><td>Numbers look different on another PC</td><td>Wait a moment — the screens update live. Refresh the page if it stays out of date.</td></tr>
 </table>

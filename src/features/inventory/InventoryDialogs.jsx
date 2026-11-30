@@ -4,7 +4,7 @@ import { Button } from '../../components/Button.jsx';
 import { Banner, Badge } from '../../components/Feedback.jsx';
 import { TextField, SelectField, TextAreaField, Segmented } from '../../components/Field.jsx';
 import { useToast } from '../../components/Toast.jsx';
-import { useAuth } from '../../auth/AuthContext.jsx';
+import { useAuth, usePerm } from '../../auth/AuthContext.jsx';
 import { useOnline } from '../../app/useOnline.js';
 import { actorOf, errorMessage } from '../../data/useData.js';
 import { UNITS, parseQty, formatQty, qtyToPlain } from '../../domain/quantity.js';
@@ -45,6 +45,7 @@ function initialForm(item) {
 }
 
 export function ItemFormDialog({ open, onClose, adapter, item, items, onSaved }) {
+  const perm = usePerm();
   const auth = useAuth();
   const toast = useToast();
   const online = useOnline();
@@ -108,8 +109,8 @@ export function ItemFormDialog({ open, onClose, adapter, item, items, onSaved })
             help="Pre-fills the price of new batches. Each batch keeps its own cash price (change it under Batches)." />
           <TextField label={`Credit price per ${form.unit === UNITS.SACK ? 'sack' : 'kg'}`} value={form.installmentPriceC} onChange={set('installmentPriceC')} error={errors.installmentPriceC} inputMode="decimal" prefix="₱" inputClassName="num"
             help="Used for open-balance and installment sales. Leave empty to use the cash price." />
-          <TextField label={`Cost per ${form.unit === UNITS.SACK ? 'sack' : 'kg'} (default for new batches)`} required value={form.costC} onChange={set('costC')} error={errors.costC} inputMode="decimal" prefix="₱" inputClassName="num"
-            help="Pre-fills the cost of new batches. Profit uses each batch's own cost." />
+          {(perm.seeCosts || !item) && <TextField label={`Cost per ${form.unit === UNITS.SACK ? 'sack' : 'kg'} (default for new batches)`} required value={form.costC} onChange={set('costC')} error={errors.costC} inputMode="decimal" prefix="₱" inputClassName="num"
+            help="Pre-fills the cost of new batches. Profit uses each batch's own cost." />}
           <TextField label="Low-stock level" value={form.minStock} onChange={set('minStock')} error={errors.minStock} inputMode="decimal" suffix={unitWord} inputClassName="num"
             help="Flag the item when stock is at or below this." />
           {isNew && <TextField label="Opening stock" value={form.openingQty} onChange={set('openingQty')} error={errors.openingQty} inputMode="decimal" suffix={unitWord} inputClassName="num"
@@ -252,6 +253,7 @@ export function OpenSackDialog({ open, onClose, adapter, sack, kg }) {
 /* ------------------------------------------------------------------ batch cost / price (D-050) */
 
 export function BatchEditDialog({ open, onClose, adapter, item, batch }) {
+  const perm = usePerm();
   const auth = useAuth();
   const toast = useToast();
   const online = useOnline();
@@ -278,7 +280,7 @@ export function BatchEditDialog({ open, onClose, adapter, item, batch }) {
         {error && <Banner tone="danger">{error}</Banner>}
         <p className="muted">{item.name} · {formatQty(batch.qtyH, item.unit)} in stock. Changes apply to later sales only.</p>
         <div className="form-grid">
-          <TextField label="Cost" required value={form.unitCost} onChange={set('unitCost')} inputMode="decimal" prefix="₱" inputClassName="num" data-autofocus />
+          {perm.seeCosts && <TextField label="Cost" required value={form.unitCost} onChange={set('unitCost')} inputMode="decimal" prefix="₱" inputClassName="num" data-autofocus />}
           <TextField label="Cash price" required value={form.price} onChange={set('price')} inputMode="decimal" prefix="₱" inputClassName="num" />
         </div>
       </form>

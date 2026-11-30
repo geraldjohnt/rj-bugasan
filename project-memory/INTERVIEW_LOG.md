@@ -217,3 +217,18 @@ Findings shown to the user before asking: Firebase Cloud Storage works only on t
 | R14-Q2 | Photos per customer | **Up to 3, labelled** (Customer, House/Store, ID), one main | D-072 |
 | R14-Q3 | Maps | **Pin + open in Google Maps** (in-app OpenStreetMap map, Use my location, pasted link; customers map) | D-074 |
 | R14-Q4 | Which printouts follow the receipt size | **Sale + payment receipts**; statements and reports stay A4 | D-070 |
+
+## Round 15 — Members (users) and permissions (asked & answered 2026-11-30)
+
+User request: "Only the username rjbugasan is the admin. Then that user can add another user to manage the page but he can also select the permissions on each of the pages. Put this module in the settings. There will be tab in there name members. Then inside it, can add, edit, delete user. Editing can also allow edit password of that certain user without the confirmation if the one editing is the admin. Then Editing and Adding user also, the admin can select what are the permissions that certain user is allowed and what modules are allowed to be displayed on that user's side."
+
+Finding shown to the user before asking: on the free Firebase (Spark) plan a browser app cannot set another account's password (only the Admin SDK on a server, e.g. a Cloud Function on the Blaze plan, can). Creating an account from the browser also needs public sign-up enabled in Firebase Auth.
+
+| ID | Question | Answer | Resulting decision |
+|---|---|---|---|
+| R15-Q1 | How the admin sets a member's password without the old one | **Free plan workaround**: members sign in with a username only (no recovery email); "Set password" creates a new login behind the same username and turns the old one off; needs public sign-up back on | D-076, D-077 |
+| R15-Q2 | Permission detail per page | **View / Add / Edit / Delete** checkboxes per page; no View = page hidden | D-078 |
+| R15-Q3 | Cost prices and profit for members | **Separate "See costs & profit" permission**, off by default | D-079 |
+| R15-Q4 | What "Delete user" does | **Remove + keep history**: login stops, member leaves the list, past records keep their name, username stays reserved | D-080 |
+| R15-Q5 | Approve the design (HQ-1)? | "I approve this design." | D-075 … D-081 |
+| R15-Q6 | Is the live admin username `rjbugasan` (HQ-2)? | "Yes, the username is already rjbugasan." | A-010 confirmed |

@@ -6,7 +6,7 @@ import { useToast } from '../../components/Toast.jsx';
 import { OpeningBalanceDialog } from '../sales/OpeningBalancesPage.jsx';
 import { Link, navigate } from '../../app/router.jsx';
 import { useOnline } from '../../app/useOnline.js';
-import { useAuth } from '../../auth/AuthContext.jsx';
+import { useAuth, usePerm } from '../../auth/AuthContext.jsx';
 import { useDoc, useQuery, actorOf, errorMessage } from '../../data/useData.js';
 import { setCustomerStatus, removeContact } from '../../data/customerService.js';
 import { formatMoney } from '../../domain/money.js';
@@ -48,6 +48,7 @@ export function ContactCard({ c, onEdit, onRemove }) {
 }
 
 export function CustomerDetailPage({ adapter, id, tab = 'summary' }) {
+  const perm = usePerm();
   const auth = useAuth();
   const toast = useToast();
   const online = useOnline();
@@ -86,10 +87,10 @@ export function CustomerDetailPage({ adapter, id, tab = 'summary' }) {
           title={<span className="page-title-row">{!c.system && <CustomerAvatar customer={c} size={44} />}{c.name} <ReliabilityBadge customer={c} />{!active && <Badge>Archived</Badge>}{c.system && <Badge>Built-in</Badge>}</span>}
           description={c.system ? 'Built-in customer for fully paid counter sales. It cannot be edited or archived.' : [c.type, c.contactNumber, c.address].filter(Boolean).join(' · ')}
           actions={<div className="button-row">
-            {active && <Button variant="primary" icon="newSale" onClick={() => navigate(`/sales/new?customer=${id}`)}>New sale</Button>}
-            {active && !c.system && <Button icon="statement" onClick={() => setDialog({ kind: 'ob' })} disabled={!online}>Opening balance</Button>}
-            {!c.system && <Button icon="edit" onClick={() => setDialog({ kind: 'edit' })} disabled={!online}>Edit</Button>}
-            {!c.system && <Button icon={active ? 'archive' : 'restore'} onClick={() => setDialog({ kind: 'archive' })} disabled={!online}>{active ? 'Archive' : 'Restore'}</Button>}
+            {active && perm.can('sales', 'add') && <Button variant="primary" icon="newSale" onClick={() => navigate(`/sales/new?customer=${id}`)}>New sale</Button>}
+            {active && !c.system && perm.can('openingBalances', 'add') && <Button icon="statement" onClick={() => setDialog({ kind: 'ob' })} disabled={!online}>Opening balance</Button>}
+            {!c.system && perm.can('customers', 'edit') && <Button icon="edit" onClick={() => setDialog({ kind: 'edit' })} disabled={!online}>Edit</Button>}
+            {!c.system && perm.can('customers', 'delete') && <Button icon={active ? 'archive' : 'restore'} onClick={() => setDialog({ kind: 'archive' })} disabled={!online}>{active ? 'Archive' : 'Restore'}</Button>}
           </div>} />
       </div>
       {!active && <Banner tone="info">This customer is archived and hidden from new sales. History is kept; restore them to sell again.</Banner>}
@@ -127,7 +128,7 @@ export function CustomerDetailPage({ adapter, id, tab = 'summary' }) {
                     <div key={s.id} className="list-row">
                       <span><Link to={`/sales/${s.id}`}>{s.id}</Link> <span className="muted">· {formatDate(s.saleDate)}</span></span>
                       <strong className="num">{formatMoney(s.balanceC)}</strong>
-                      <Button size="sm" icon="payment" onClick={() => setDialog({ kind: 'pay', saleId: s.id })} disabled={!online}>Record payment</Button>
+                      {perm.can('payments', 'add') && <Button size="sm" icon="payment" onClick={() => setDialog({ kind: 'pay', saleId: s.id })} disabled={!online}>Record payment</Button>}
                     </div>))}
                 </div>
               </>
@@ -142,10 +143,10 @@ export function CustomerDetailPage({ adapter, id, tab = 'summary' }) {
           empty={<EmptyState icon="reschedule" title="Nothing scheduled">Installments and open balances of this customer appear here.</EmptyState>} />)}
         {current === 'contacts' && (
           <div className="panel-body">
-            {!c.system && <div><Button icon="plus" onClick={() => setDialog({ kind: 'contact' })} disabled={!online}>Add contact</Button></div>}
+            {!c.system && perm.can('customers', 'edit') && <div><Button icon="plus" onClick={() => setDialog({ kind: 'contact' })} disabled={!online}>Add contact</Button></div>}
             {!contacts.length ? <EmptyState icon="contact" title="No alternate contacts">Relatives or neighbors who can be reached about this account.</EmptyState>
               : <div className="contact-grid">{contacts.map((ct) => <ContactCard key={ct.id} c={ct}
-                  onEdit={online && !c.system ? () => setDialog({ kind: 'contact', contact: ct }) : null}
+                  onEdit={online && !c.system && perm.can('customers', 'edit') ? () => setDialog({ kind: 'contact', contact: ct }) : null}
                   onRemove={() => setDialog({ kind: 'removeContact', contact: ct })} />)}</div>}
           </div>
         )}

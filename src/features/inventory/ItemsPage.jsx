@@ -5,7 +5,7 @@ import { TextField, SelectField } from '../../components/Field.jsx';
 import { Link, navigate } from '../../app/router.jsx';
 import { useOnline } from '../../app/useOnline.js';
 import { useQuery, errorMessage, actorOf } from '../../data/useData.js';
-import { useAuth } from '../../auth/AuthContext.jsx';
+import { useAuth, usePerm } from '../../auth/AuthContext.jsx';
 import { ensureBatches, ensureSkus } from '../../data/inventoryService.js';
 import { displayPrice, uncoveredH, batchesOf } from '../../domain/batches.js';
 import { today } from '../../domain/dates.js';
@@ -52,6 +52,7 @@ export function PriceCell({ item }) {
 }
 
 export function ItemsPage({ adapter }) {
+  const perm = usePerm();
   const online = useOnline();
   const { items, error } = useItems(adapter);
   const [search, setSearch] = React.useState('');
@@ -80,16 +81,17 @@ export function ItemsPage({ adapter }) {
     { key: 'price', header: 'Cash price', align: 'right', render: (i) => <PriceCell item={i} /> },
     { key: 'payday', header: 'Credit price', align: 'right', render: (i) => (Number.isInteger(i.installmentPriceC) ? formatMoney(i.installmentPriceC) : <span className="muted">Same</span>) },
     { key: 'cost', header: 'Batches', align: 'right', render: (i) => batchesOf(i).length || '—' },
-    { key: 'value', header: 'Stock value', align: 'right', render: (i) => formatMoney(stockValueC(i)) },
+    ...(perm.seeCosts ? [{ key: 'value', header: 'Stock value', align: 'right', render: (i) => formatMoney(stockValueC(i)) }] : []),
   ];
-  const footer = ['Total', '', '', '', '', '', '', '', '', formatMoney(rows.reduce((s, i) => s + stockValueC(i), 0))];
+  // D-079: stock value only with See costs & profit.
+  const footer = perm.seeCosts ? ['Total', '', '', '', '', '', '', '', '', formatMoney(rows.reduce((s, i) => s + stockValueC(i), 0))] : null;
 
   return (
     <div className="page stack">
-      <PageHeader title="Items" description="Rice products, stock on hand and value at cost. Prices shown are of the oldest batch in stock (sold first)."
+      <PageHeader title="Items" description={(perm.seeCosts ? 'Rice products, stock on hand and value at cost.' : 'Rice products and stock on hand.') + ' Prices shown are of the oldest batch in stock (sold first).'}
         actions={<div className="button-row">
           <Button icon="image" onClick={() => setPoster(true)} disabled={!items || !all.some((i) => i.status === 'ACTIVE')}>Price poster</Button>
-          <Button variant="primary" icon="plus" onClick={() => setAdding(true)} disabled={!online}>Add item</Button>
+          {perm.can('items', 'add') && <Button variant="primary" icon="plus" onClick={() => setAdding(true)} disabled={!online}>Add item</Button>}
         </div>} />
       {error && <Banner tone="danger">{errorMessage(error)}</Banner>}
       <div className="stat-strip">
@@ -111,7 +113,7 @@ export function ItemsPage({ adapter }) {
             rowClassName={(i) => (i.status === 'ARCHIVED' ? 'is-muted' : '')}
             empty={all.length
               ? <EmptyState icon="search" title="No matching items">Change the search or filters.</EmptyState>
-              : <EmptyState icon="items" title="No items yet" action={<div className="button-row"><Button variant="primary" icon="plus" onClick={() => setAdding(true)} disabled={!online}>Add item</Button></div>}>
+              : <EmptyState icon="items" title="No items yet" action={perm.can('items', 'add') ? <div className="button-row"><Button variant="primary" icon="plus" onClick={() => setAdding(true)} disabled={!online}>Add item</Button></div> : null}>
                   Add your first rice product (or load sample data under Settings → System).
                 </EmptyState>} />
         )}

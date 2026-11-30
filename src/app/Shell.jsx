@@ -3,6 +3,7 @@ import { Link } from './router.jsx';
 import { Icon } from '../components/Icon.jsx';
 import { IconButton } from '../components/Button.jsx';
 import { useAuth } from '../auth/AuthContext.jsx';
+import { canOpenPath, isAdmin } from '../domain/permissions.js';
 import { usePrefs } from './prefs.jsx';
 import { useOnline } from './useOnline.js';
 import { ChangePasswordDialog } from '../auth/AuthPages.jsx';
@@ -10,9 +11,12 @@ import { useToast } from '../components/Toast.jsx';
 
 function Sidebar({ path, collapsed, onNavigate }) {
   const active = activeNavItem(path);
+  const { user } = useAuth();
+  // Phase 18 (D-078): members see only the pages they may open; Settings is always there (Account, Appearance).
+  const groups = NAV.map((g) => ({ ...g, items: g.items.filter((i) => i.path === '/settings' || canOpenPath(user, i.path)) })).filter((g) => g.items.length);
   return (
     <nav className="sidebar-nav" aria-label="Main">
-      {NAV.map((g) => (
+      {groups.map((g) => (
         <div key={g.group} className="nav-group">
           <div className="nav-group-label">{g.group}</div>
           {g.items.map((item) => (
@@ -52,7 +56,7 @@ function UserMenu() {
       </button>
       {open && (
         <div className="menu" role="menu">
-          <div className="menu-header"><div className="menu-title">{auth.user.displayName}</div><div className="menu-sub">@{auth.user.username} · Owner</div></div>
+          <div className="menu-header"><div className="menu-title">{auth.user.displayName}</div><div className="menu-sub">@{auth.user.username} · {isAdmin(auth.user) ? 'Admin' : 'Member'}</div></div>
           <button role="menuitem" className="menu-item" onClick={() => { setOpen(false); setPwOpen(true); }}><Icon name="key" size={16} />Change password</button>
           <a role="menuitem" className="menu-item" href="guide.html" target="_blank" rel="noopener" onClick={() => setOpen(false)}><Icon name="info" size={16} />User guide</a>
           <button role="menuitem" className="menu-item" onClick={() => { setOpen(false); auth.lock(); }}><Icon name="lock" size={16} />Lock screen</button>

@@ -6,6 +6,8 @@ import { navigate } from '../../app/router.jsx';
 import { usePrefs, PALETTES } from '../../app/prefs.jsx';
 import { useOnline } from '../../app/useOnline.js';
 import { useAuth } from '../../auth/AuthContext.jsx';
+import { canOpenSettingsTab, isAdmin, can } from '../../domain/permissions.js';
+import { MembersPanel } from './MembersPanel.jsx';
 import { ChangePasswordDialog } from '../../auth/AuthPages.jsx';
 import { SystemChecks } from '../system/SystemCheckPage.jsx';
 import { SampleDataPanel } from '../system/SampleData.jsx';
@@ -20,20 +22,25 @@ const TABS = [
   { value: 'sales', label: 'Sales' },
   { value: 'appearance', label: 'Appearance' },
   { value: 'account', label: 'Account' },
+  { value: 'members', label: 'Members' },
   { value: 'system', label: 'System' },
 ];
 
 export function SettingsPage({ tab = 'general', adapter, onGeneralSaved }) {
-  const current = TABS.some((t) => t.value === tab) ? tab : 'general';
+  const { user } = useAuth();
+  // Phase 18 (D-078): members see only the tabs they may open (Appearance and Account always).
+  const tabs = TABS.filter((t) => canOpenSettingsTab(user, t.value));
+  const current = tabs.some((t) => t.value === tab) ? tab : tabs[0].value;
   return (
     <div className="page">
-      <PageHeader title="Settings" description="Business details, appearance and your account." />
-      <Tabs label="Settings sections" tabs={TABS} value={current} onChange={(v) => navigate('/settings/' + v, { replace: true })} />
+      <PageHeader title="Settings" description={isAdmin(user) ? 'Business details, appearance, your account and members.' : 'Appearance and your account.'} />
+      <Tabs label="Settings sections" tabs={tabs} value={current} onChange={(v) => navigate('/settings/' + v, { replace: true })} />
       <div className="tab-panel">
         {current === 'general' && <GeneralSettings adapter={adapter} onSaved={onGeneralSaved} />}
         {current === 'sales' && <SalesSettings adapter={adapter} />}
         {current === 'appearance' && <AppearanceSettings />}
         {current === 'account' && <AccountSettings />}
+        {current === 'members' && <MembersPanel />}
         {current === 'system' && <><Panel title="System check" flush><SystemChecks adapterKind={adapter.kind} /></Panel><AndroidAppPanel /><SampleDataPanel adapter={adapter} /></>}
       </div>
     </div>
@@ -71,7 +78,7 @@ function GeneralSettings({ adapter, onSaved }) {
 
   return (
     <form onSubmit={submit} noValidate>
-      <Panel title="Business" actions={<Button type="submit" variant="primary" loading={busy} disabled={!online}>Save changes</Button>}>
+      <Panel title="Business" actions={can(auth.user, 'settings', 'edit') && <Button type="submit" variant="primary" loading={busy} disabled={!online}>Save changes</Button>}>
         {error && <Banner tone="danger">{error}</Banner>}
         <div className="form-grid">
           <TextField label="Business name" required value={values.businessName} onChange={set('businessName')} error={errors.businessName} help="Shown on receipts and reports." />
@@ -113,7 +120,7 @@ function SalesSettings({ adapter }) {
 
   return (
     <form onSubmit={submit} noValidate>
-      <Panel title="Sales and installments" actions={<Button type="submit" variant="primary" loading={busy} disabled={!online}>Save changes</Button>}>
+      <Panel title="Sales and installments" actions={can(auth.user, 'settings', 'edit') && <Button type="submit" variant="primary" loading={busy} disabled={!online}>Save changes</Button>}>
         {error && <Banner tone="danger">{error}</Banner>}
         <div className="form-grid">
           <TextField label="Sale ID prefix" required value={values.saleIdPrefix} onChange={set('saleIdPrefix')} error={errors.saleIdPrefix}
@@ -174,8 +181,10 @@ function AccountSettings() {
       <dl className="detail-list">
         <div><dt>Name</dt><dd>{auth.user.displayName}</dd></div>
         <div><dt>Username</dt><dd>{auth.user.username}</dd></div>
-        <div><dt>Role</dt><dd>Owner</dd></div>
-        <div><dt>Recovery email</dt><dd>{auth.user.email}</dd></div>
+        <div><dt>Role</dt><dd>{isAdmin(auth.user) ? 'Admin' : 'Member'}</dd></div>
+        {isAdmin(auth.user)
+          ? <div><dt>Recovery email</dt><dd>{auth.user.email}</dd></div>
+          : <div><dt>Forgot your password?</dt><dd>Ask the admin to set a new one.</dd></div>}
       </dl>
       <div className="button-row">
         <Button icon="key" onClick={() => setPwOpen(true)}>Change password</Button>

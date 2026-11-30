@@ -44,3 +44,9 @@ Status values: Open · Answered (see INTERVIEW_LOG) · Deferred
 | ID | Subject | Why it matters | Recommended option | Status |
 |---|---|---|---|---|
 | GQ-1 | Approve design D-070 … D-074 (Phase 16 receipt paper size; Phase 17 customer photos + location/maps) | New setting and print layouts; new `customerPhotos` collection, rules, backup; vendored map library | Approve, build Phase 16 then Phase 17 | Answered 2026-11-30: "Approve, build Phase 16 then Phase 17" |
+
+## Members and permissions (raised 2026-11-30)
+| ID | Subject | Why it matters | Recommended option | Status |
+|---|---|---|---|---|
+| HQ-1 | Approve design D-075 … D-081 (Phase 18 Members and permissions), including the page/action list in D-078 | Changes login, every rule write branch, menus and buttons on every page; re-opens public sign-up | Approve, build Phase 18 | Answered 2026-11-30: "I approve this design" |
+| HQ-2 | Is the live admin account's username already `rjbugasan`? | D-075 makes the bootstrap owner the admin; if its username differs, Phase 18 needs a one-time admin username change | Confirm it is `rjbugasan` (A-010) | Answered 2026-11-30: yes, already `rjbugasan` |

@@ -16,6 +16,7 @@ import { stockStatus, inventorySummary } from '../../domain/inventory.js';
 import { isOpenRestock } from '../../domain/purchasing.js';
 import { salesSummary, cashCollected, expensesSummary, dailySeries, monthBounds, receivablesAging, formatPct } from '../../domain/reports.js';
 import { BackupReminder } from '../system/BackupPage.jsx';
+import { usePerm } from '../../auth/AuthContext.jsx';
 
 const SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const short = (d) => { const p = parseDate(d); return `${SHORT[p.m - 1]} ${p.d}`; };
@@ -90,6 +91,7 @@ function Attention({ icon, tone, children, to }) {
 }
 
 export function DashboardPage({ adapter }) {
+  const perm = usePerm();
   const now = today();
   const month = monthBounds(now);
   const since = addDays(now, -13) < month.from ? addDays(now, -13) : month.from;
@@ -126,20 +128,20 @@ export function DashboardPage({ adapter }) {
   return (
     <div className="page stack">
       <PageHeader title="Dashboard" description={`Today is ${formatDate(now)}. Revenue counts sales on their sale date; cash counts payments on the day they were received.`}
-        actions={<div className="button-row"><Button variant="primary" icon="newSale" onClick={() => navigate('/sales/new')}>New sale</Button><Button icon="reports" onClick={() => navigate('/reports')}>Reports</Button></div>} />
+        actions={<div className="button-row">{perm.can('sales', 'add') && <Button variant="primary" icon="newSale" onClick={() => navigate('/sales/new')}>New sale</Button>}{perm.can('reports') && <Button icon="reports" onClick={() => navigate('/reports')}>Reports</Button>}</div>} />
       {error && <Banner tone="danger">{errorMessage(error)}</Banner>}
-      {!empty && <BackupReminder adapter={adapter} />}
+      {!empty && perm.admin && <BackupReminder adapter={adapter} />}
       {empty && <EmptyState icon="dashboard" title="Nothing to show yet" >Add items and record sales (or load sample data under Settings → System) to see the dashboard filled in.</EmptyState>}
 
       <div className="stat-strip kpi-strip">
         <Kpi label="Sales today" value={formatMoney(todayS.revenueC)} sub={`${todayS.count} sale(s) · cash in ${formatMoney(todayCash.totalC)}`} to="/sales" />
         <Kpi label="Revenue this month" value={formatMoney(monthS.revenueC)} sub={`${monthS.count} sale(s)`} to="/reports/sales" />
-        <Kpi label="Gross profit this month" value={formatMoney(monthS.grossProfitC)} sub={`margin ${formatPct(monthS.marginBp)}`} to="/reports/profit" />
-        <Kpi label="Net profit this month" value={formatMoney(netC)} tone={netC < 0 ? 'danger' : null} sub={`after ${formatMoney(monthExp.totalC)} expenses`} to="/reports/pnl" />
+        {perm.seeCosts && <Kpi label="Gross profit this month" value={formatMoney(monthS.grossProfitC)} sub={`margin ${formatPct(monthS.marginBp)}`} to="/reports/profit" />}
+        {perm.seeCosts && <Kpi label="Net profit this month" value={formatMoney(netC)} tone={netC < 0 ? 'danger' : null} sub={`after ${formatMoney(monthExp.totalC)} expenses`} to="/reports/pnl" />}
         <Kpi label="Cash collected this month" value={formatMoney(monthCash.totalC)} sub={`${monthCash.count} payment(s)`} to="/reports/cash" />
         <Kpi label="Receivables" value={formatMoney(aging.totalC)} sub={`${rows.rows.length} open installment(s)`} to="/reports/aging" />
         <Kpi label="Overdue" value={formatMoney(groups.OVERDUE.totalC)} tone={groups.OVERDUE.totalC ? 'danger' : null} sub={`${groups.OVERDUE.rows.length} installment(s)`} to="/collections/overdue" />
-        <Kpi label="Stock value" value={formatMoney(inv.valueC)} sub={`${inv.activeCount} item(s) at cost`} to="/reports/inventory" />
+        {perm.seeCosts && <Kpi label="Stock value" value={formatMoney(inv.valueC)} sub={`${inv.activeCount} item(s) at cost`} to="/reports/inventory" />}
       </div>
 
       <div className="dash-grid">

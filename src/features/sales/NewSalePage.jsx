@@ -10,7 +10,7 @@ import { Combobox } from '../../components/Combobox.jsx';
 import { useToast } from '../../components/Toast.jsx';
 import { navigate, useLocation } from '../../app/router.jsx';
 import { useOnline } from '../../app/useOnline.js';
-import { useAuth } from '../../auth/AuthContext.jsx';
+import { useAuth, usePerm } from '../../auth/AuthContext.jsx';
 import { actorOf, errorMessage } from '../../data/useData.js';
 import { createSale } from '../../data/salesService.js';
 import { loadSalesSettings, DEFAULT_SALES_SETTINGS } from '../../data/settingsRepo.js';
@@ -49,6 +49,7 @@ function parseLine(l, item) {
 }
 
 export function NewSalePage({ adapter }) {
+  const perm = usePerm();
   const auth = useAuth();
   const toast = useToast();
   const online = useOnline();
@@ -177,7 +178,7 @@ export function NewSalePage({ adapter }) {
               <TextField label="Sale date" type="date" required value={saleDate} max={today()} onChange={(e) => setSaleDate(e.target.value)} />
             </div>
             <div className="button-row">
-              <Button size="sm" icon="addCustomer" onClick={() => setAddingCustomer(true)} disabled={!online}>New customer</Button>
+              {perm.can('customers', 'add') && <Button size="sm" icon="addCustomer" onClick={() => setAddingCustomer(true)} disabled={!online}>New customer</Button>}
               {customer && !isWalkIn && <span className="muted">{customer.contactNumber}{customer.outstandingC ? ` · currently owes ${formatMoney(customer.outstandingC)}` : ''}{customer.creditLimitC != null ? ` · limit ${formatMoney(customer.creditLimitC)}` : ''}</span>}
               {isWalkIn && <span className="muted">Walk-in sales must be paid in full. Choose a registered customer to leave a balance.</span>}
             </div>
@@ -298,7 +299,7 @@ export function NewSalePage({ adapter }) {
               <div className="summary-box">
                 <div className="row"><span>Paid now</span><strong>{formatMoney(result.paidNowC)}</strong></div>
                 <div className="row"><span>Balance</span><strong>{formatMoney(result.balanceC)}</strong></div>
-                {terms === TERMS.FULL && <div className="row muted"><span>Gross profit (items)</span><span>{formatMoney(result.totals.grossProfitC)}</span></div>}
+                {terms === TERMS.FULL && perm.seeCosts && <div className="row muted"><span>Gross profit (items)</span><span>{formatMoney(result.totals.grossProfitC)}</span></div>}
               </div>
             )}
             {creditWarning && (

@@ -7,7 +7,7 @@ import { TextField } from '../../components/Field.jsx';
 import { useToast } from '../../components/Toast.jsx';
 import { Link, navigate } from '../../app/router.jsx';
 import { useOnline } from '../../app/useOnline.js';
-import { useAuth } from '../../auth/AuthContext.jsx';
+import { useAuth, usePerm } from '../../auth/AuthContext.jsx';
 import { useQuery, useDoc, actorOf, errorMessage } from '../../data/useData.js';
 import { formatDateTime } from '../../app/format.js';
 import { formatQty, parseQty, qtyToPlain } from '../../domain/quantity.js';
@@ -20,6 +20,7 @@ import { ConfirmDialog } from './InventoryDialogs.jsx';
 /* ------------------------------------------------------------------ list */
 
 export function StockCountListPage({ adapter }) {
+  const perm = usePerm();
   const auth = useAuth();
   const toast = useToast();
   const online = useOnline();
@@ -53,7 +54,7 @@ export function StockCountListPage({ adapter }) {
   return (
     <div className="page stack">
       <PageHeader title="Stock count" description="Count what is physically on the shelves. Differences become stock adjustments when you finalize."
-        actions={<Button variant="primary" icon="plus" onClick={() => { setForm({ date: today(), note: '' }); setErr(null); setOpen(true); }} disabled={!online}>New count</Button>} />
+        actions={perm.can('items', 'edit') && <Button variant="primary" icon="plus" onClick={() => { setForm({ date: today(), note: '' }); setErr(null); setOpen(true); }} disabled={!online}>New count</Button>} />
       {error && <Banner tone="danger">{errorMessage(error)}</Banner>}
       <Panel flush>
         {!rows ? <LoadingRows label="Loading counts" /> : (
@@ -77,6 +78,7 @@ export function StockCountListPage({ adapter }) {
 /* ------------------------------------------------------------------ count sheet */
 
 export function StockCountPage({ adapter, id }) {
+  const perm = usePerm();
   const skus = useSkus(adapter);
   const auth = useAuth();
   const toast = useToast();
@@ -143,9 +145,9 @@ export function StockCountPage({ adapter, id }) {
           title={<span className="page-title-row">Count of {formatDate(count.date)} {final ? <Badge tone="success">Finalized</Badge> : <Badge tone="info">Draft</Badge>}</span>}
           description={count.note || (final ? `Finalized ${formatDateTime(count.finalizedAt)}` : 'Enter what you count. Leave a line empty if you did not count that item.')}
           actions={!final && <div className="button-row">
-            <Button icon="trash" variant="ghost" onClick={() => setDialog('discard')} disabled={!online}>Discard</Button>
+            {perm.can('items', 'edit') && <><Button icon="trash" variant="ghost" onClick={() => setDialog('discard')} disabled={!online}>Discard</Button>
             <Button icon="save" onClick={save} loading={busy} disabled={!online || hasErrors || !Object.keys(inputs).length}>Save draft</Button>
-            <Button icon="done" variant="primary" onClick={() => setDialog('finalize')} disabled={!online || hasErrors || !counted.length}>Finalize count</Button>
+            <Button icon="done" variant="primary" onClick={() => setDialog('finalize')} disabled={!online || hasErrors || !counted.length}>Finalize count</Button></>}
           </div>} />
       </div>
       {msg && <Banner tone="danger">{msg}</Banner>}
