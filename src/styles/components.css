@@ -263,7 +263,7 @@
     -webkit-box-decoration-break: clone; box-decoration-break: clone; }
   html, body { background: #fff !important; }
 }
-.doc { max-width: 720px; font-size: 12px; line-height: 1.45; color: #000; font-variant-numeric: tabular-nums; }
+.doc { max-width: 720px; font-size: 12px; line-height: 1.45; color: #000; background: #fff; color-scheme: light; font-variant-numeric: tabular-nums; }
 .doc-header { display: flex; justify-content: space-between; gap: 16px; padding-bottom: 10px; border-bottom: 2px solid #000; margin-bottom: 12px; }
 .doc-business { font-size: 16px; font-weight: 700; }
 .doc-brand { display: flex; align-items: center; gap: 12px; }
@@ -284,7 +284,9 @@
 .doc-subtitle { font-size: 13px; font-weight: 700; margin: 8px 0 4px; }
 .doc-note { margin: 8px 0; }
 .doc-footer { margin-top: 16px; padding-top: 8px; border-top: 1px solid #bbb; text-align: center; color: #444; }
+/* Statements and receipts are always black on white, also on screen in the dark theme (like the printed paper). */
 .statement-preview { overflow-x: auto; }
+.statement-preview .doc { padding: 16px 20px; border: 1px solid var(--border); border-radius: var(--radius-control, 8px); box-shadow: 0 1px 2px rgba(0, 0, 0, .08); }
 /* Phase 16 (D-070): receipt paper sizes. The page padding moves onto the receipt so it can differ per size. */
 @media print {
   .print-root:has(.doc-receipt) { padding: 0; }

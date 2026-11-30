@@ -91,3 +91,4 @@ Planned tests: see TESTING_STRATEGY.md.
 | E2E shell … phase15 on /build after Phases 16–17 | PASS (all 13 suites) | 2026-11-30 | No changes needed to earlier suites |
 | Phases 16–17 on the real Firebase project / real tiles / APK | Not run | — | Owner steps (FIREBASE_SETUP "Phases 16–17"), KI-033, KI-034, KI-036 |
 | Release 0.12.0 verification on minified /dist (`npm run verify:release`) | PASS | 2026-11-30 | unit 169/169, rules 55/55, dist smoke, 13 E2E suites (… phase15 12, phase16 9, phase17 14) |
+| E2E phase16 after the dark-theme fix — 10 steps (new: dark theme, statement preview and printed receipt are white with black text) | PASS 10/10 | 2026-11-30 | `/build` only; not yet released |

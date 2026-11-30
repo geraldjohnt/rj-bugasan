@@ -134,6 +134,26 @@ await step('Statement is not affected by the receipt size', async () => {
   await done();
 });
 
+await step('Dark theme: statement preview and receipts stay black on white', async () => {
+  await page.goto(url + '#/settings/appearance');
+  await page.click('.segmented label:has-text("Dark"), .segmented :text-is("Dark")');
+  await page.waitForFunction(() => document.documentElement.dataset.theme === 'dark' || getComputedStyle(document.body).backgroundColor !== 'rgb(255, 255, 255)');
+  await page.goto(url + '#/sales/' + saleId);
+  await page.locator('.page-header a[href*="#/customers/"]').first().click();
+  await page.click('[role="tab"]:has-text("Statement")');
+  const doc = page.locator('.statement-preview .doc');
+  await doc.waitFor();
+  const c = await doc.evaluate((e) => [getComputedStyle(e).backgroundColor, getComputedStyle(e).color]);
+  expect(c[0] === 'rgb(255, 255, 255)' && c[1] === 'rgb(0, 0, 0)', 'statement colors ' + c);
+  if (shots) await page.screenshot({ path: path.join(shots, 'dark-statement.png') });
+  await printSale();
+  const r = await page.locator('.print-root .doc').evaluate((e) => getComputedStyle(e).backgroundColor);
+  expect(r === 'rgb(255, 255, 255)', 'receipt background ' + r);
+  await done();
+  await page.goto(url + '#/settings/appearance');
+  await page.click('.segmented label:has-text("Light"), .segmented :text-is("Light")');
+});
+
 await step('Back to A5 is saved and used', async () => {
   await setSize('A5');
   await printSale();

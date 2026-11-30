@@ -153,3 +153,4 @@
 - **Tests:** `npm test` 169/169, `npm run test:rules` 55/55, all 13 E2E suites on `/build`, offline smoke.
 - **Release 0.12.0** (user: "create PR and merge to main branch"): merged main, version 0.12.0, `npm run release` + `npm run verify:release` passed (unit 169/169, rules 55/55, dist smoke, 13 E2E suites); PR created and merged. No APK (not asked).
 - **Next:** owner re-publishes rules and runs FIREBASE_SETUP "Phases 16–17".
+- **Follow-up (same day):** owner reported the statement preview was unreadable on the dark theme. `.doc` now has a fixed white background (`color-scheme: light`); the preview gets a paper-like frame. E2E `phase16` gained a dark-theme step (now 10 steps, PASS on `/build`). Committed and pushed to the branch; not released.
