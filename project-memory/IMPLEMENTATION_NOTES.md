@@ -126,3 +126,18 @@ See root CLAUDE.md "Release procedure".
 - `useSkus(adapter)` (ItemsPage.jsx) gives `{ itemId: sku }` for screens that show stored records (sale detail, receipts, movements, stock count). Reports look up `d.items` (items are loaded for the profit and movements reports too).
 - Item expenses live on the receipt line (`expenseC`, `expenseId`), not in `receipt.expenses`, so the shared lines keep their own editor and split; `receiptExpensesC` adds both.
 - E2E: `tests/e2e/phase15.e2e.js` (registered in `test:e2e`, `verify:release` and CLAUDE.md).
+
+## Phase 16 (2026-11-30)
+- Receipt size lives in `settings/sales.receiptSize` (`A5` default, `A4`, `HALF_A5`); read with `receiptSizeOf(settings)` so older settings fall back to A5.
+- `SaleReceipt` / `PaymentReceipt` render `<PaperSize>` (a `<style>@page { size … }</style>` inside the print portal, so it exists only while printing) and `data-paper` on `.doc-receipt`; the CSS moves the page padding from `.print-root` onto the receipt. Statements and reports have no `data-paper` and keep the old A4 behaviour.
+- APK: `android-bridge.js` reads `.print-root [data-paper]` and calls `RJAndroid.printOn(title, paper)`; `MainActivity.mediaFor` maps it to ISO_A5 / ISO_A4 / custom 148 × 105 mm.
+- E2E `tests/e2e/phase16.e2e.js` keeps the print portal open (no `afterprint`) and renders it with `page.pdf({ preferCSSPageSize: true })` to check the real page size.
+
+## Phase 17 (2026-11-30)
+- Photos: `customerPhotos/{customerId}_{slot}` holds `dataUrl` (JPEG ≤ 700 KB, base64), size and stamp; the customer keeps `photos.<SLOT> = { thumb (96 px JPEG), width, height, bytes, at }` and `mainPhoto`, so lists show avatars without reading photo documents. All writes go through `savePhoto` / `deletePhoto` / `setMainPhoto` (one transaction with the customer update and the log).
+- Shrinking (`features/customers/photoShrink.js`) draws the image on a canvas through `SHRINK_STEPS` (1280 px q0.82 … 640 px q0.6) until ≤ 400 KB; rejects > 700 KB. Browsers apply EXIF rotation when drawing. HEIC opens only where the browser can decode it.
+- Map: `LeafletMap.jsx` injects `vendor/leaflet/leaflet.{css,js}` on first use (build copies them from `node_modules/leaflet/dist`, plus marker/layers images and the licence). Tiles: OpenStreetMap (street), Esri World Imagery (satellite). Google is used only through Maps URLs (`googleMapsUrl`, `googleDirectionsUrl`), no key.
+- `parseLocation` prefers the exact place pin (`!3d…!4d…`) over `q=`/`query=` and the view centre (`@lat,lng`); short `maps.app.goo.gl` links throw `LOCATION_SHORT_LINK` with instructions.
+- Backup: `exportBackup(adapter, actor, now, { includePhotos })`; a backup without `customerPhotos` restores customers and keeps existing photo documents only for slots the restored customer lists (`planRestore`).
+- Sample data: pins for 3 sample customers and one drawn store photo (`src/data/samplePhotos.js`, ~28 KB) on Aling Nena (House / Store), added only where missing.
+- E2E `tests/e2e/phase17.e2e.js` answers tile requests locally with a generated PNG (`context.route`) and grants a fake geolocation.

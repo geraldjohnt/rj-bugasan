@@ -146,3 +146,10 @@
 - **Research:** Firebase Storage needs the Blaze plan (official FAQ on the Sept 2024 storage changes); Maps Embed API is free but needs an API key with a billing account; Google Maps URLs need no key.
 - **Done:** interview Round 14 (4 answers); proposed D-070 … D-074; RQ-061 … RQ-063; KI-033 … KI-035; Phases 16–17 planned; approval item GQ-1. No code changed.
 - **Next:** owner approves GQ-1, then build Phase 16, then Phase 17.
+- **Approved** (GQ-1: "Approve, build Phase 16 then Phase 17") and built both phases in the same session.
+- Phase 16: receipt paper size setting and layouts; E2E checks the real PDF page sizes.
+- Phase 17: photos in Firestore (shrunk), map pin with Leaflet + Google Maps links, customers map, backup option, rules, Android changes (not compiled: no SDK, KI-036), sample data, guide.
+- Found while building: release copy of vendor files must not text-transform PNGs (only .js/.css); a photo-less backup must not delete photos on restore (D-073 detail); tile servers are blocked in the build container (E2E serves local tiles; KI-034 stays open).
+- **Tests:** `npm test` 169/169, `npm run test:rules` 55/55, all 13 E2E suites on `/build`, offline smoke.
+- **Release 0.12.0** (user: "create PR and merge to main branch"): merged main, version 0.12.0, `npm run release` + `npm run verify:release` passed (unit 169/169, rules 55/55, dist smoke, 13 E2E suites); PR created and merged. No APK (not asked).
+- **Next:** owner re-publishes rules and runs FIREBASE_SETUP "Phases 16–17".

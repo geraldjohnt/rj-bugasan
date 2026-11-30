@@ -84,6 +84,6 @@
 | RQ-058 | The second item price is called "Credit price"; pay-later sale lines default to it and stay editable. | R13-Q4, D-066 |
 | RQ-059 | Every item has an SKU (automatic RJ-<CODE>-NNN, editable, unique), searchable in pickers and the Items list and shown wherever items are listed, on receipts and reports. | R13-Q5…Q8, D-067 |
 | RQ-060 | A partial payment that leaves a due installment unpaid records a required promised date for the rest, in addition to the due dates; promises appear on the Calendar (own entries), Collections, sale schedule and statement; kept/missed tracked; a kept promise counts as on time. | R13-Q9…Q17, D-068, D-069 |
-| RQ-061 | Sale and payment receipts print on a configurable paper size (Settings → Sales): A5 (default), A4, or Half A5 (148 × 105 mm). | R14-Q4, D-070 — proposed |
-| RQ-062 | Each customer can have up to 3 labelled photos (Customer, House/Store, ID), one main; replacing or deleting a photo removes the old one; photos stay on the free Firebase plan. | R14-Q1, R14-Q2, D-071 … D-073 — proposed |
-| RQ-063 | Each customer can have a map pin, set on an in-app map, by GPS or from a pasted Google Maps link, with Open in Google Maps / Directions buttons and a map of all customers. | R14-Q3, D-074 — proposed |
+| RQ-061 | Sale and payment receipts print on a configurable paper size (Settings → Sales): A5 (default), A4, or Half A5 (148 × 105 mm). | R14-Q4, D-070 |
+| RQ-062 | Each customer can have up to 3 labelled photos (Customer, House/Store, ID), one main; replacing or deleting a photo removes the old one; photos stay on the free Firebase plan. | R14-Q1, R14-Q2, D-071 … D-073 |
+| RQ-063 | Each customer can have a map pin, set on an in-app map, by GPS or from a pasted Google Maps link, with Open in Google Maps / Directions buttons and a map of all customers. | R14-Q3, D-074 |

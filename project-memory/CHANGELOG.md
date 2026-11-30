@@ -77,3 +77,11 @@
 
 ## 2026-11-30 — Planning Phases 16–17
 - Interview Round 14: receipt paper size, customer photos, customer location. Proposed D-070 … D-074; approval item GQ-1. Added Phases 16–17 (Planned). No code changed.
+
+## 2026-11-30 — Phases 16–17 (released as 0.12.0)
+- **Receipt paper size** in Settings → Sales: A5 (default), A4, Half A5 (148 × 105 mm) for sale and payment receipts; compact Half A5 layout; statements/reports unchanged (D-070).
+- **Customer photos**: up to 3 labelled photos (Customer, House / Store, ID), shrunk in the browser (≈ 150–400 KB, max 700 KB) and saved in Firestore `customerPhotos`; replace overwrites, delete removes; main photo as avatar in the Customers list and customer page (D-071, D-072).
+- **Backup** option "Include customer photos" (on by default); restoring a backup without photos keeps the saved photos (D-073).
+- **Map pin**: set on an in-app map (Leaflet + OpenStreetMap / satellite), with "Use my location" or a pasted Google Maps link; Open in Google Maps / Directions (no API key); Customers → Map (D-074).
+- Rules (`customerPhotos`, customer photos/main/location, restore), Android image picker / location permission / receipt paper, sample pins + photo, user guide, tests (unit 169, rules 55, new E2E `phase16` 9 and `phase17` 14 steps).
+- **Release 0.12.0:** merged main, `npm run release` + `npm run verify:release` passed on `/dist`; PR created and merged to main. No APK (not asked).
