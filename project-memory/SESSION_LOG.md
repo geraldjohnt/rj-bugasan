@@ -140,3 +140,16 @@
 - Found while building: back-dated sample payments hit the promise rule → "due" is judged on the payment date (recorded in D-068); a newer promise before an older one's date marks it Replaced (D-069); blank SKU on edit keeps the SKU (D-067); calendar needed all open rows for promises in other months.
 - **Tests:** `npm test` 154/154, `npm run test:rules` 51/51, all 11 E2E suites on `/build` pass (new `phase15` 12 steps), offline smoke on `/build`. No release build (not requested).
 - **Release 0.11.0** (user: "Create PR and merge to main branch"): merged main into the branch, version 0.11.0, `npm run release` + `npm run verify:release` passed (unit 154/154, rules 51/51, dist smoke, 11 E2E suites); PR created and merged. No APK (not asked).
+
+## 2026-11-30 — Session 15: receipt size, customer photos, maps (planning)
+- **Request:** configurable receipt size (A5 default, A4, half A5 crosswise); customer photos (≤ 5 MB, < 100 customers, replace/delete must remove the original); free Google map for customers' places.
+- **Research:** Firebase Storage needs the Blaze plan (official FAQ on the Sept 2024 storage changes); Maps Embed API is free but needs an API key with a billing account; Google Maps URLs need no key.
+- **Done:** interview Round 14 (4 answers); proposed D-070 … D-074; RQ-061 … RQ-063; KI-033 … KI-035; Phases 16–17 planned; approval item GQ-1. No code changed.
+- **Next:** owner approves GQ-1, then build Phase 16, then Phase 17.
+- **Approved** (GQ-1: "Approve, build Phase 16 then Phase 17") and built both phases in the same session.
+- Phase 16: receipt paper size setting and layouts; E2E checks the real PDF page sizes.
+- Phase 17: photos in Firestore (shrunk), map pin with Leaflet + Google Maps links, customers map, backup option, rules, Android changes (not compiled: no SDK, KI-036), sample data, guide.
+- Found while building: release copy of vendor files must not text-transform PNGs (only .js/.css); a photo-less backup must not delete photos on restore (D-073 detail); tile servers are blocked in the build container (E2E serves local tiles; KI-034 stays open).
+- **Tests:** `npm test` 169/169, `npm run test:rules` 55/55, all 13 E2E suites on `/build`, offline smoke.
+- **Release 0.12.0** (user: "create PR and merge to main branch"): merged main, version 0.12.0, `npm run release` + `npm run verify:release` passed (unit 169/169, rules 55/55, dist smoke, 13 E2E suites); PR created and merged. No APK (not asked).
+- **Next:** owner re-publishes rules and runs FIREBASE_SETUP "Phases 16–17".

@@ -39,3 +39,8 @@ Status values: Open · Answered (see INTERVIEW_LOG) · Deferred
 | ID | Subject | Why it matters | Recommended option | Status |
 |---|---|---|---|---|
 | FQ-1 | Approve design D-065 … D-069 | Changes receiving, item labels, SKUs on every item, payment dialog, calendar, reliability | Approve, implement as Phase 15 | Answered 2026-11-28: "Approve, build Phase 15" |
+
+## Receipt size, customer photos, customer location (raised 2026-11-30)
+| ID | Subject | Why it matters | Recommended option | Status |
+|---|---|---|---|---|
+| GQ-1 | Approve design D-070 … D-074 (Phase 16 receipt paper size; Phase 17 customer photos + location/maps) | New setting and print layouts; new `customerPhotos` collection, rules, backup; vendored map library | Approve, build Phase 16 then Phase 17 | Answered 2026-11-30: "Approve, build Phase 16 then Phase 17" |

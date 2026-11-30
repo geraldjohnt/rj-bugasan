@@ -89,6 +89,7 @@
   <li>Set the delivery status if you deliver, then <strong>Save sale</strong>. Print the receipt from the sale's page.</li>
 </ol>
 <p>Saved sales cannot be edited (only delivery status, delivery date and notes). To correct a mistake, <strong>Cancel sale</strong> with a reason: stock goes back and any payments are recorded as refunded. Then enter it again.</p>
+<p><strong>Receipt paper size</strong> (Settings → Sales): <strong>A5</strong> (default), <strong>A4</strong> or <strong>Half A5</strong> (148 × 105 mm, an A5 sheet cut crosswise). Sale and payment receipts print on that size; Half A5 uses a smaller, compact layout and continues on a second sheet if the sale is long. Statements and reports always print on A4. Chrome and Edge pick the paper size by themselves; if your printer or browser keeps its own setting, choose the same paper in the print dialog.</p>
 
 <h2 id="installments">4. Installments and balances</h2>
 <ul>
@@ -108,6 +109,22 @@
 
 <h2 id="customers">6. Customers</h2>
 <p>Each customer page shows the balance, credit limit, how reliably they pay, alternate contacts, and tabs for Sales, Payments, Schedule and a printable <strong>Statement</strong> of account. A customer who still owes cannot be archived. The built-in <em>Walk-in</em> customer is for fully paid counter sales only.</p>
+<h3>Photos</h3>
+<ul>
+  <li>Open the customer → <strong>Photos &amp; map</strong>. Each customer can have up to three photos: <strong>Customer</strong>, <strong>House / Store</strong> and <strong>ID</strong>. <em>Choose photo</em> picks a picture; <em>Camera</em> opens the phone camera.</li>
+  <li>Photos are made smaller before they are saved (a 5 MB phone photo becomes about 150–400 KB), so they fit in the free database plan. They still look sharp on screen.</li>
+  <li><em>Replace</em> overwrites the photo and <em>Delete</em> (trash icon) removes it — the old picture is not kept anywhere (only in backups that include photos).</li>
+  <li>The <strong>main</strong> photo (star icon to change it) is shown next to the customer's name in the Customers list and on the customer page. Tap a photo to see it large.</li>
+  <li>Only people signed in to the app can see photos. Archiving a customer keeps their photos; delete them first if they are no longer needed.</li>
+</ul>
+<h3>Location and map</h3>
+<ul>
+  <li><strong>Set location</strong> opens a map. Tap the map to drop the pin and drag it to the exact house; or press <strong>Use my location</strong> while you are at the customer's place (allow location when asked); or paste a <strong>Google Maps link</strong> or coordinates such as <code>14.5995, 120.9842</code> and press <em>Use link</em>. Add a landmark (e.g. <em>Green gate beside the chapel</em>) and <strong>Save pin</strong>.</li>
+  <li>Short links (<code>maps.app.goo.gl/…</code>) cannot be read by the app: open the link, then copy the full address from the browser bar — or in Google Maps press and hold the place and copy the numbers shown.</li>
+  <li><strong>Open in Google Maps</strong> and <strong>Directions</strong> open Google Maps (website or phone app) at the pin. No Google account or key is needed.</li>
+  <li><strong>Customers → Map</strong> shows every customer with a pin. Tap a pin for the balance and directions. Switch between <em>Street</em> and <em>Satellite</em> above the map.</li>
+  <li>The map pictures need internet. Offline, saved pins and the Google Maps buttons still work.</li>
+</ul>
 
 <h2 id="stock">7. Items and stock</h2>
 <ul>
@@ -150,6 +167,7 @@
   <li>System → <strong>Backup</strong> → <em>Download backup</em>. A file such as <code>rj-bugasan-backup-2026-11-25-1430.json</code> is saved to your Downloads folder.</li>
   <li>Copy it somewhere safe: a USB drive, or email it to yourself. Keep several.</li>
 </ol>
+<p><strong>Include customer photos</strong> is ticked by default, so the backup also holds the photos (the file can then be up to about 100 MB). Untick it for a small file; restoring such a backup keeps the photos already saved in the database.</p>
 <div class="warn"><strong>Restore</strong> replaces <em>all</em> current records with the ones in the file; anything entered after the backup is lost. Use it only to recover from a serious mistake or after moving to a new database. Choose the file, check the record counts, then type <code>RESTORE</code> to confirm. If the internet drops during a restore, the Backup screen says so: choose the same file and restore again. User accounts are never changed by a restore.</div>
 
 <h2 id="activity">12. Activity log</h2>
@@ -157,7 +175,7 @@
 
 <h2 id="settings">13. Settings and security</h2>
 <ul>
-  <li><strong>General:</strong> business details, idle-lock minutes. <strong>Sales:</strong> numbering and installment defaults. <strong>Appearance:</strong> light/dark theme, density (spacing) and sidebar labels. <strong>Account:</strong> your sign-in details. <strong>System:</strong> version, database connection, sample data.</li>
+  <li><strong>General:</strong> business details, idle-lock minutes. <strong>Sales:</strong> numbering, installment defaults, receipt footer and <strong>Receipt paper size</strong>. <strong>Appearance:</strong> light/dark theme, density (spacing) and sidebar labels. <strong>Account:</strong> your sign-in details. <strong>System:</strong> version, database connection, sample data.</li>
   <li>Change your password from the menu under your name (top right). Use a strong password and do not share it.</li>
   <li>The app folder can be copied to another PC; everyone signs in to the same online database.</li>
 </ul>

@@ -5,7 +5,7 @@
 import { formatMoney } from '../../domain/money.js';
 import { formatQty } from '../../domain/quantity.js';
 import { formatDate, today } from '../../domain/dates.js';
-import { METHOD_LABELS, TERMS_LABELS } from '../../domain/sales.js';
+import { METHOD_LABELS, TERMS_LABELS, RECEIPT_SIZES, receiptSizeOf } from '../../domain/sales.js';
 import { FREQUENCY_LABELS as FREQ } from '../../domain/schedule.js';
 import { loadGeneralSettings, loadSalesSettings, DEFAULT_GENERAL, DEFAULT_SALES_SETTINGS } from '../../data/settingsRepo.js';
 import { remainingOf } from '../../domain/allocation.js';
@@ -35,6 +35,15 @@ export function usePrint() {
   return [node, setContent];
 }
 
+/**
+ * D-070: receipts print on the paper size from Settings → Sales. The <style> lives inside the print portal, so the
+ * page size applies only while that receipt is being printed. data-paper drives the layout (compact for Half A5).
+ */
+function PaperSize({ size }) {
+  const p = RECEIPT_SIZES[size];
+  return <style>{`@media print { @page { size: ${p.widthMm}mm ${p.heightMm}mm; margin: 0; } }`}</style>;
+}
+
 function Header({ general, title, number, date }) {
   return (
     <header className="doc-header">
@@ -58,8 +67,10 @@ function Header({ general, title, number, date }) {
 export function SaleReceipt({ sale, rows = [], payments = [], business, skus = {} }) {
   const { general, sales } = business;
   const active = payments.filter((p) => p.status === 'ACTIVE');
+  const size = receiptSizeOf(sales);
   return (
-    <article className="doc">
+    <article className="doc doc-receipt" data-paper={size}>
+      <PaperSize size={size} />
       <Header general={general} title={sale.status === 'CANCELLED' ? 'Sales receipt — CANCELLED' : 'Sales receipt'} number={sale.id} date={sale.saleDate} />
       <div className="doc-meta">
         <div><span>Customer</span>{sale.customerName}{sale.customerContact && ` · ${sale.customerContact}`}</div>
@@ -94,8 +105,10 @@ export function SaleReceipt({ sale, rows = [], payments = [], business, skus = {
 
 export function PaymentReceipt({ payment, sale, business }) {
   const { general, sales } = business;
+  const size = receiptSizeOf(sales);
   return (
-    <article className="doc">
+    <article className="doc doc-receipt" data-paper={size}>
+      <PaperSize size={size} />
       <Header general={general} title={payment.status === 'VOIDED' ? 'Payment receipt — VOIDED' : 'Payment receipt'} number={payment.id} date={payment.date} />
       <div className="doc-meta">
         <div><span>Received from</span>{payment.customerName}</div>

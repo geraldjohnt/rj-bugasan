@@ -76,6 +76,12 @@ Do steps 1–3 in one sitting: until the owner exists, the first person to compl
 7. **Check on the store PC** (Edge/Chrome/Firefox): sign in, one sale, one receipt print, one CSV export, one backup download (KI-009, KI-015, KI-019, KI-021).
 8. Hand the client the `/dist` folder (zip) or the GitHub Pages link, plus `guide.html` (also in the app's user menu → User guide).
 
+## Phases 16–17 — receipt size, customer photos, map pins (owner)
+1. Re-publish the rules once this is released: `npm run deploy:rules` (or paste `firebase/firestore.rules` into Firestore → Rules → Publish). No new indexes. Without this, saving a photo or a map pin is refused.
+2. Settings → Sales → **Receipt paper size**: keep A5 or choose A4 / Half A5, then print one sale receipt on the store printer and check the paper (KI-033).
+3. Open a customer → **Photos & map**: add one photo and set a pin. Check that the map pictures show on the store PC (GitHub Pages and the local folder) and on a phone (KI-034).
+4. Firebase stays on the free Spark plan: photos are stored in Firestore, not Firebase Storage (D-071). Check Firestore → Usage now and then; ~100 customers with 3 photos each use about 120 MB of the 1 GB free storage.
+
 ## Phase 15 — item expense, credit price, SKUs, promised dates (owner)
 1. Re-publish the rules once this is released: `npm run deploy:rules` (or paste `firebase/firestore.rules` into Firestore → Rules → Publish). No new indexes.
 2. Open **Items** once while online: items without an SKU get one (`RJ-DIN-001` …) automatically.

@@ -24,7 +24,16 @@ export const DEFAULT_SALES_SETTINGS = {
   saleIdPrefix: 'RJ-', sequenceDigits: 5, defaultInstallmentCount: 2, defaultFrequency: FREQUENCIES.MONTHLY_15, firstDueGapDays: 7,
   reminderTemplate: 'Hi {customer}, this is a friendly reminder from {business}: {amount} for {sale} (installment {installment}) is due on {dueDate}. Thank you!',
   receiptFooter: 'Thank you for your purchase!',
+  receiptSize: 'A5',
 };
+
+/** D-070: paper sizes for sale and payment receipts (width × height in mm). Statements and reports are not affected. */
+export const RECEIPT_SIZES = {
+  A5: { label: 'A5', widthMm: 148, heightMm: 210, help: '148 × 210 mm' },
+  A4: { label: 'A4', widthMm: 210, heightMm: 297, help: '210 × 297 mm' },
+  HALF_A5: { label: 'Half A5', widthMm: 148, heightMm: 105, help: '148 × 105 mm (A5 cut crosswise)' },
+};
+export const receiptSizeOf = (settings) => (RECEIPT_SIZES[settings && settings.receiptSize] ? settings.receiptSize : DEFAULT_SALES_SETTINGS.receiptSize);
 
 /** Settings → Sales form (strings as typed). Returns { data, errors }. */
 export function validateSalesSettings(form) {
@@ -42,6 +51,8 @@ export function validateSalesSettings(form) {
   if (!data.reminderTemplate) errors.reminderTemplate = 'Required.';
   else if (data.reminderTemplate.length > 500) errors.reminderTemplate = 'Use 500 characters or fewer.';
   data.receiptFooter = String(form.receiptFooter ?? '').trim().slice(0, 200);
+  if (form.receiptSize !== undefined && !RECEIPT_SIZES[form.receiptSize]) errors.receiptSize = 'Choose A5, A4 or Half A5.';
+  else data.receiptSize = receiptSizeOf(form);
   data.sequenceDigits = 5;
   delete data.updatedAt; delete data.updatedBy;
   return { data, errors };

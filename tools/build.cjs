@@ -24,6 +24,10 @@ const VENDOR = [
   ['firebase/firebase-app-compat.js', 'firebase-app-compat.js'],
   ['firebase/firebase-auth-compat.js', 'firebase-auth-compat.js'],
   ['firebase/firebase-firestore-compat.js', 'firebase-firestore-compat.js'],
+  // Phase 17 (D-074): map for customer pins, loaded only when a map is opened. leaflet.js is the minified build.
+  ['leaflet/dist/leaflet.js', 'leaflet/leaflet.js'],
+  ['leaflet/dist/leaflet.css', 'leaflet/leaflet.css'],
+  ...['marker-icon.png', 'marker-icon-2x.png', 'marker-shadow.png', 'layers.png', 'layers-2x.png'].map((f) => [`leaflet/dist/images/${f}`, `leaflet/images/${f}`]),
 ];
 const LICENSES = [
   ['react/LICENSE', 'react.LICENSE.txt'],
@@ -31,6 +35,7 @@ const LICENSES = [
   ['firebase/LICENSE', 'firebase.LICENSE.txt'],
   ['@fontsource/inter/LICENSE', 'inter-font.LICENSE.txt'],
   ['lucide/LICENSE', 'lucide-icons.LICENSE.txt'],
+  ['leaflet/LICENSE', 'leaflet.LICENSE.txt'],
 ];
 const FONTS = [400, 500, 600, 700, 800, 900].map((w) => `inter-latin-${w}-normal.woff2`);
 
@@ -101,7 +106,7 @@ async function main() {
   fs.writeFileSync(path.join(OUT, 'guide.html'), RELEASE ? minifyHtml(guide) : guide);
 
   // Vendor scripts + licenses
-  for (const [src, name] of VENDOR) copy(path.join(NM, src), path.join(OUT, 'vendor', name), RELEASE ? stripSourceMapRef : null);
+  for (const [src, name] of VENDOR) copy(path.join(NM, src), path.join(OUT, 'vendor', name), RELEASE && /\.(js|css)$/.test(name) ? stripSourceMapRef : null);
   for (const [src, name] of LICENSES) {
     const file = path.join(NM, src);
     const dest = path.join(OUT, 'vendor/licenses', name);

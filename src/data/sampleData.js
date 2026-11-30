@@ -8,7 +8,8 @@ import { listPriceFor } from '../domain/inventory.js';
 import { today, addDays } from '../domain/dates.js';
 import { createItem, adjustStock, openSack } from './inventoryService.js';
 import { validateCustomerForm, validateContactForm } from '../domain/customers.js';
-import { createCustomer, saveContact, ensureWalkIn } from './customerService.js';
+import { createCustomer, saveContact, ensureWalkIn, setLocation, savePhoto } from './customerService.js';
+import { SAMPLE_STORE_PHOTO } from './samplePhotos.js';
 import { createSale, cancelSale, updateFulfillment } from './salesService.js';
 import { recordPayment, voidPayment, addPromise } from './paymentService.js';
 import { DEFAULT_SALES_SETTINGS } from '../domain/sales.js';
@@ -67,11 +68,14 @@ export async function loadSampleData(adapter, actor, asOf = today()) {
 // Phase 5 — customers (with alternate contacts). Phase 6/7 — sales, payments, a voided payment and a cancelled sale.
 const CUSTOMERS = [
   { name: "Aling Nena's Sari-sari Store", type: 'Store', contactNumber: '0917 555 0101', address: 'Purok 3, Brgy. San Isidro', creditLimit: '10000',
+    pin: { lat: 14.578412, lng: 121.035903, note: 'Green gate beside the chapel' }, photo: 'PLACE',
     contacts: [{ name: 'Mario Santos', relationship: 'Son', contactNumber: '0918 555 0102', isPrimary: true }, { name: 'Liza Cruz', relationship: 'Neighbor', facebook: 'facebook.com/liza.cruz' }] },
-  { name: 'Mang Tonyo Carinderia', type: 'Carinderia', contactNumber: '0920 555 0201', address: 'Market Road, Stall 12', notes: 'Pays every Saturday.' },
+  { name: 'Mang Tonyo Carinderia', type: 'Carinderia', contactNumber: '0920 555 0201', address: 'Market Road, Stall 12', notes: 'Pays every Saturday.',
+    pin: { lat: 14.581127, lng: 121.031654, note: 'Market, stall 12' } },
   { name: 'Josie Reyes', type: 'Household', contactNumber: '0915 555 0301', facebook: 'facebook.com/josie.reyes',
     contacts: [{ name: 'Ramon Reyes', relationship: 'Husband', contactNumber: '0916 555 0302', isPrimary: true }] },
-  { name: "Bong's Rice Trading", type: 'Reseller', contactNumber: '0927 555 0401', email: 'bongs.rice@example.com', address: 'Highway, Km 5', creditLimit: '30000' },
+  { name: "Bong's Rice Trading", type: 'Reseller', contactNumber: '0927 555 0401', email: 'bongs.rice@example.com', address: 'Highway, Km 5', creditLimit: '30000',
+    pin: { lat: 14.573306, lng: 121.042871, note: 'Blue warehouse, Km 5' } },
   { name: 'Carmen Dela Cruz', type: 'Household', contactNumber: '0939 555 0501' },
 ];
 
@@ -89,6 +93,12 @@ async function loadCustomersAndSales(adapter, actor, asOf, itemIds) {
     cid[s.name] = await createCustomer(adapter, actor, data);
     for (const ct of s.contacts || []) await saveContact(adapter, actor, cid[s.name], validateContactForm(ct).data);
     customers++;
+  }
+  // Phase 17 sample (D-025): map pins and one drawn photo, added only where missing.
+  for (const s of CUSTOMERS) {
+    const c = await adapter.get('customers', cid[s.name]);
+    if (s.pin && !c.location) await setLocation(adapter, actor, c.id, s.pin);
+    if (s.photo && !(c.photos && c.photos[s.photo])) await savePhoto(adapter, actor, c.id, s.photo, SAMPLE_STORE_PHOTO);
   }
   // Sales only on a fresh load (all sample customers and items were just created), so a second run adds nothing.
   if (customers !== CUSTOMERS.length || Object.keys(itemIds).length !== ITEMS.length) return { customers, sales: 0, openingBalances: 0 };

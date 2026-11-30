@@ -31,6 +31,8 @@ Status vocabulary: Planned → In progress → Implemented → Tested → Verifi
 | 13 | Restock batches (oldest first) & other charges on sales | Implemented & tested (demo + rules emulator); released in 0.8.0 | Batch ids `RJ-RS-SUP001-0001`, per-batch cost and cash price, weighted price across batches, owner batch pick, old stock as first batch, delivery fee and other charges; owner to re-publish rules after release |
 | 14 | Restock expenses, delivery edits, new item from a restock | Implemented & tested (demo + rules emulator); released in 0.10.0 | Trucking/fuel/labor per delivery split by value (cost incl. expenses shown), saved to Expenses as "Restock" with suggestions, deliveries editable after receiving, New item on the order form; owner to re-publish rules after release |
 | 15 | Item expense & credit price at receiving, automatic SKU, promised payment dates | Implemented & tested (demo + rules emulator); released in 0.11.0 | Per-item expense + credit price when receiving, "Credit price" label, SKU RJ-<CODE>-NNN everywhere, required promised date on partial payments shown on the calendar |
+| 16 | Receipt paper size | Implemented & tested (demo); released in 0.12.0 | A5 default, A4, Half A5 for sale and payment receipts |
+| 17 | Customer photos and location | Implemented & tested (demo + rules emulator); released in 0.12.0 | Up to 3 shrunk photos per customer in Firestore; map pin with Google Maps open/directions |
 
 ## Trying it with sample data
 

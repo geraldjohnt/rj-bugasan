@@ -15,8 +15,10 @@ export const RESTORE_WORD = 'RESTORE';
 /** Business collections in a backup. users/usernames (sign-in) are never exported or restored. */
 export const BACKUP_COLLECTIONS = [
   'settings', 'counters', 'items', 'inventoryMovements', 'stockCounts', 'customers', 'sales', 'installments',
-  'payments', 'suppliers', 'restocks', 'expenses', 'calendarEvents', 'activityLogs',
+  'payments', 'suppliers', 'restocks', 'expenses', 'calendarEvents', 'activityLogs', 'customerPhotos',
 ];
+/** D-073: photos can be left out of a backup to keep the file small. */
+export const PHOTOS_COLLECTION = 'customerPhotos';
 /** Settings documents a restore never touches (the one-time owner flag and the restore flag itself). */
 export const PROTECTED_SETTINGS = ['bootstrap', 'restore'];
 export const isProtected = (col, id) => col === 'settings' && PROTECTED_SETTINGS.includes(id);
@@ -25,7 +27,7 @@ export const COLLECTION_LABELS = {
   settings: 'Settings', counters: 'Number counters', items: 'Items', inventoryMovements: 'Stock movements',
   stockCounts: 'Stock counts', customers: 'Customers', sales: 'Sales and opening balances', installments: 'Installments and balances',
   payments: 'Payments', suppliers: 'Suppliers', restocks: 'Restocks', expenses: 'Expenses', calendarEvents: 'Calendar reminders',
-  activityLogs: 'Activity log entries',
+  activityLogs: 'Activity log entries', customerPhotos: 'Customer photos',
 };
 
 export function encodeValue(v, isTimestamp) {
@@ -51,17 +53,18 @@ export function decodeValue(v, fromISO) {
 }
 
 /** Build the backup object. docsByCol: { col: [ { id, ...data } ] } as read from the adapter. */
-export function buildBackup(docsByCol, { exportedAt, exportedBy, isTimestamp = () => false }) {
+export function buildBackup(docsByCol, { exportedAt, exportedBy, isTimestamp = () => false, includePhotos = true }) {
   const collections = {};
   const counts = {};
   for (const col of BACKUP_COLLECTIONS) {
+    if (col === PHOTOS_COLLECTION && !includePhotos) continue;
     const docs = (docsByCol[col] || []).filter((d) => !isProtected(col, d.id));
     collections[col] = docs
       .map(({ id, ...data }) => ({ id, data: encodeValue(data, isTimestamp) }))
       .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
     counts[col] = collections[col].length;
   }
-  return { app: BACKUP_APP, schemaVersion: BACKUP_SCHEMA_VERSION, exportedAt, exportedBy, counts, collections };
+  return { app: BACKUP_APP, schemaVersion: BACKUP_SCHEMA_VERSION, exportedAt, exportedBy, photosIncluded: !!includePhotos, counts, collections };
 }
 
 export const backupFileName = (exportedAt, businessName = 'rj') => {
@@ -114,6 +117,13 @@ export function planRestore(backup, existingIds, fromISO = (s) => s) {
   for (const col of BACKUP_COLLECTIONS) {
     const docs = (backup.collections[col] || []).filter((d) => !isProtected(col, d.id));
     const keep = new Set(docs.map((d) => d.id));
+    // D-073: a backup without photos (left out, or made before Phase 17) keeps the photos already in the database
+    // for customers whose restored record still lists that photo; the others are removed so none are left orphaned.
+    if (col === PHOTOS_COLLECTION && !Array.isArray(backup.collections[col])) {
+      for (const c of backup.collections.customers || []) {
+        for (const slot of Object.keys((c.data && c.data.photos) || {})) keep.add(`${c.id}_${slot}`);
+      }
+    }
     for (const id of existingIds[col] || []) {
       if (!keep.has(id) && !isProtected(col, id)) ops.push({ op: 'delete', col, id });
     }

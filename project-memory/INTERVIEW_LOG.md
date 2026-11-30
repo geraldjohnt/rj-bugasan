@@ -204,3 +204,16 @@ Findings shown to the user before asking: the sale form already fills the Payday
 | R13-Q17 | Where promises show | **Calendar** (own entry, so same date as a due date = 2 entries), **Collections**, **Sale detail** schedule, **Customer statement**. Not the Dashboard | D-069 |
 | R13-Q18 | Edit delivery (D-063) | Also edits the **per-item expense** (updates its linked expense) and **Credit price** (updates the item) | D-065, D-066 |
 | R13-Q19 | Approve the design (FQ-1)? | "Approve, build Phase 15." | D-065 … D-069 |
+
+## Round 14 — Receipt size, customer photos, customer location (asked & answered 2026-11-30)
+
+User request: "have a default receipt size and can be configured in the settings. The default is A5 and there are A4, and 1/2 crosswise of an A5 … photos per customer … how can we upload a photo and save it on our current setup … hosted in github pages and used firebase as the database … around 5mb each or less … less than 100 customers. When deleting or updating, the original image must be deleted or replaced to save space. Also, look into how we can use a free google map for the customers' places."
+
+Findings shown to the user before asking: Firebase Cloud Storage works only on the pay-as-you-go Blaze plan (free allowance still applies, but a card is needed); the project's bucket is `rj-bugasan.firebasestorage.app` on Spark. A Firestore document holds up to 1 MiB, so a shrunk photo (~200–400 KB) fits. Google's Maps Embed API is free and unlimited but needs an API key on a Google Cloud project with a billing account; Google Maps URLs (open/directions) need no key. Receipts currently print with zero page margin and 12 mm padding, no page size set.
+
+| ID | Question | Answer | Resulting decision |
+|---|---|---|---|
+| R14-Q1 | Where photos are stored | **Firestore, shrunk in the browser** (stay on free Spark plan) | D-071 |
+| R14-Q2 | Photos per customer | **Up to 3, labelled** (Customer, House/Store, ID), one main | D-072 |
+| R14-Q3 | Maps | **Pin + open in Google Maps** (in-app OpenStreetMap map, Use my location, pasted link; customers map) | D-074 |
+| R14-Q4 | Which printouts follow the receipt size | **Sale + payment receipts**; statements and reports stay A4 | D-070 |
