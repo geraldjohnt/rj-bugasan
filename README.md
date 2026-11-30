@@ -34,6 +34,7 @@ Status vocabulary: Planned → In progress → Implemented → Tested → Verifi
 | 16 | Receipt paper size | Implemented & tested (demo); released in 0.12.0 | A5 default, A4, Half A5 for sale and payment receipts |
 | 17 | Customer photos and location | Implemented & tested (demo + rules emulator); released in 0.12.0 | Up to 3 shrunk photos per customer in Firestore; map pin with Google Maps open/directions |
 | 18 | Members and permissions | Implemented & tested (demo + rules/auth emulators); released in 0.13.0 | Settings → Members (admin `rjbugasan` only): add/edit/delete members, set password, per-page View/Add/Edit/Delete + See costs & profit; owner must turn Firebase sign-up back on |
+| 19 | Customer Care of, work details, report search | Implemented & tested (demo + rules emulator); released in 0.14.0 | Optional Care of and Work details on customers (searchable by Care of name and company); Search on Reports with Care of column; due date on Receivables aging; owner re-publishes rules |
 
 ## Trying it with sample data
 

@@ -51,7 +51,7 @@ export function CustomersPage({ adapter }) {
   const active = registered.filter((c) => c.status === 'ACTIVE');
 
   const columns = [
-    { key: 'name', header: 'Customer', className: 'key-col', render: (c) => <span className="customer-cell">{!c.system && <CustomerAvatar customer={c} size={32} />}<span><Link to={`/customers/${c.id}`}>{c.name}</Link><span className="cell-sub">{c.system ? 'Built-in' : c.type}</span></span></span> },
+    { key: 'name', header: 'Customer', className: 'key-col', render: (c) => <span className="customer-cell">{!c.system && <CustomerAvatar customer={c} size={32} />}<span><Link to={`/customers/${c.id}`}>{c.name}</Link><span className="cell-sub">{c.system ? 'Built-in' : c.type}</span>{c.work && c.work.company && <span className="cell-sub">Works at {c.work.company}</span>}{c.careOf && c.careOf.name && <span className="cell-sub">Care of {c.careOf.name}</span>}</span></span> },
     { key: 'contact', header: 'Contact', render: (c) => <>{c.contactNumber || '—'}{(c.alternateContacts || []).length > 0 && <span className="cell-sub">+{c.alternateContacts.length} alternate</span>}</> },
     { key: 'outstanding', header: 'Outstanding', align: 'right', render: (c) => (c.outstandingC ? <strong>{formatMoney(c.outstandingC)}</strong> : formatMoney(0)) },
     { key: 'limit', header: 'Credit limit', align: 'right', render: (c) => (c.creditLimitC == null ? '—' : <>{formatMoney(c.creditLimitC)}{overLimit(c) && <span className="cell-sub delta-out">Over limit</span>}</>) },
@@ -73,7 +73,7 @@ export function CustomersPage({ adapter }) {
       </div>
       <Panel flush>
         <div className="toolbar">
-          <TextField label="Search" className="toolbar-search" type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Name, phone, address or contact" />
+          <TextField label="Search" className="toolbar-search" type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Name, care of, company, phone, address or contact" />
           <SelectField label="Type" value={type} onChange={(e) => setType(e.target.value)} options={[{ value: '', label: 'All types' }, ...CUSTOMER_TYPES.map((t) => ({ value: t, label: t }))]} />
           <SelectField label="Balance" value={balance} onChange={(e) => setBalance(e.target.value)} options={[{ value: '', label: 'Any balance' }, { value: 'OWING', label: 'With balance' }, { value: 'OVER', label: 'Over credit limit' }]} />
           <SelectField label="Status" value={status} onChange={(e) => setStatus(e.target.value)} options={[{ value: 'ACTIVE', label: 'Active' }, { value: 'ARCHIVED', label: 'Archived' }, { value: '', label: 'All' }]} />

@@ -232,3 +232,31 @@ Finding shown to the user before asking: on the free Firebase (Spark) plan a bro
 | R15-Q4 | What "Delete user" does | **Remove + keep history**: login stops, member leaves the list, past records keep their name, username stays reserved | D-080 |
 | R15-Q5 | Approve the design (HQ-1)? | "I approve this design." | D-075 … D-081 |
 | R15-Q6 | Is the live admin username `rjbugasan` (HQ-2)? | "Yes, the username is already rjbugasan." | A-010 confirmed |
+
+## Round 16 — Care of, work details, report search (2026-11-30)
+| ID | Question | Answer | Resulting decision |
+|---|---|---|---|
+| R16-Q1 | What the "Care of" field holds | **Name + number + notes** | D-083 |
+| R16-Q2 | Which searches match Care of | Customers list, New sale picker, Collections, Opening balances picker (and later Reports) | D-083, D-085 |
+| R16-Q3 | Where Care of is shown | **Details + list sub-text** | D-083 |
+| R16-Q4 | Delivery | **Full release now** | — |
+| R16-Q5 | Search also by Care of phone? | **Name only** | D-083 |
+| R16-Q6 | Validation | **Name needed if number or notes are filled** | D-083 |
+| R16-Q7 | New phase? | "Yes, a new Phase" + Reports search that also finds Care of; Export and Print show all customers of that Care of | D-085 |
+| R16-Q8 | Label | "Care of" | D-083 |
+| R16-Q9 | Reports with search | All reports (except P&L, R16-Q12) | D-085 |
+| R16-Q10 | "Exporting a new batch" meaning | **Export CSV and Print / PDF** buttons | D-085 |
+| R16-Q11 | How customers show when filtered | **Care of column** | D-085 |
+| R16-Q12 | Search on Profit & loss | **No search on P&L** | D-085 |
+| R16-Q13 | Care of column visibility | **Only when a shown row has one** | D-085 |
+| R16-Q14 | Print/CSV states the search | **Yes** | D-085 |
+| R16-Q15 | Aging due date: which one | "Oldest unpaid due date and if none, the next due date" | D-086 |
+| R16-Q16 | Aging due date: where | **Print, screen and CSV** | D-086 |
+| R16-Q17 | Work details suggestions source | **From other customers** | D-084 |
+| R16-Q18 | Searches matching company | Customers list, Sale/Opening balance pickers, Collections, Reports | D-084 |
+| R16-Q19 | Where company shows | **Details + list sub-text** | D-084 |
+| R16-Q20 | Label | **"Work (company)"** | D-084 |
+| R16-Q21 | Position and other work details | User: add position (not searchable) and other non-sensitive work details (no salary). Chosen: **work address/branch, payday schedule, department + work notes** | D-084 |
+| R16-Q22 | Form layout | **Own "Work details" group** | D-084 |
+| R16-Q23 | Position suggestions | **Yes** | D-084 |
+| R16-Q24 | List sub-text | **Company only** | D-084 |

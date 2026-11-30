@@ -1,8 +1,8 @@
 # Project Status
 
-**Last updated:** 2026-11-30 (session 16: Phase 18 Members and permissions approved, built and released as 0.13.0)
+**Last updated:** 2026-11-30 (session 17: Phase 19 Care of, work details, report search built and released as 0.14.0)
 **Overall status:** Design approved (D-017). Implementation started.
-**Current phase:** Phase 18 (members and permissions: Settings → Members, admin `rjbugasan`, per-page View/Add/Edit/Delete, See costs & profit, set password, delete) — implemented, tested and **released as 0.13.0** (2026-11-30). Before: Phases 16–17 (receipt paper size; customer photos and map pin) — implemented, tested and **released as 0.12.0** (2026-11-30). Before: Phase 15 (per-item expense + credit price at receiving, "Credit price" rename, automatic SKU RJ-<CODE>-NNN, promised payment dates) — implemented, tested and **released as 0.11.0** (2026-11-28). Before: Phase 14 (restock expenses split by value and shown per unit, saved to Expenses as "Restock", received deliveries editable, New item on the restock form) — implemented, tested and **released as 0.10.0** (2026-11-28). Before: Phase 13 (restock batches oldest first + other charges on sales) — implemented, tested and released as 0.8.0 (2026-11-27). Previous: Phases 11 (Activity log, backup/restore, opening balances) and 12 (go-live & release prep) — implemented, tested, released as 0.6.0; all development phases built. Remaining: owner go-live steps (FIREBASE_SETUP "Phases 11–12 — go-live checklist").
+**Current phase:** Phase 19 (customer Care of + Work details, searchable by Care of name and company; Search on Reports with Care of column, search shown on print/CSV; Due date on Receivables aging; D-083 … D-086) — implemented, tested and **released as 0.14.0** (2026-11-30). Before: Phase 18 (members and permissions: Settings → Members, admin `rjbugasan`, per-page View/Add/Edit/Delete, See costs & profit, set password, delete) — implemented, tested and **released as 0.13.0** (2026-11-30). Before: Phases 16–17 (receipt paper size; customer photos and map pin) — implemented, tested and **released as 0.12.0** (2026-11-30). Before: Phase 15 (per-item expense + credit price at receiving, "Credit price" rename, automatic SKU RJ-<CODE>-NNN, promised payment dates) — implemented, tested and **released as 0.11.0** (2026-11-28). Before: Phase 14 (restock expenses split by value and shown per unit, saved to Expenses as "Restock", received deliveries editable, New item on the restock form) — implemented, tested and **released as 0.10.0** (2026-11-28). Before: Phase 13 (restock batches oldest first + other charges on sales) — implemented, tested and released as 0.8.0 (2026-11-27). Previous: Phases 11 (Activity log, backup/restore, opening balances) and 12 (go-live & release prep) — implemented, tested, released as 0.6.0; all development phases built. Remaining: owner go-live steps (FIREBASE_SETUP "Phases 11–12 — go-live checklist").
 **Implementation status:** App shell, login/setup/lock/settings, design system, business calculation core and the Inventory module the Customers module, and Sales / Payments / Collections (new sale, sales list/detail, cancel, delivery, receipts, record/void payment, reschedule, Collections screen, customer statement, Settings → Sales, sample sales), Restocks/Suppliers/Expenses, Calendar, Dashboard and Reports exist and are tested. Phase 11 (Activity log, Backup/restore, Opening balances) and Phase 12 (user guide, deploy/verify scripts, go-live checklist) exist and are tested. Installment plans: 2–5 payments, default 2 (D-043).
 
 ## Completed
@@ -11,6 +11,7 @@
   Mock adapter with transactions (8/8 tests pass), Firestore adapter (unverified), foundation screen, offline file:// smoke test (passes in Chromium).
 
 ## Releases
+- 0.14.0 — 2026-11-30 — Phase 19: customer Care of and work details, report search, aging due date (D-083 … D-086). Verified on minified `/dist` (`npm run verify:release`): unit 183/183, rules 71/71, dist smoke, all 15 E2E suites (incl. phase19 12 steps). No APK built (on request only).
 - 0.13.0 — 2026-11-30 — Phase 18: members and permissions (D-075 … D-082). Verified on minified `/dist` (`npm run verify:release`): unit 176/176, rules 69/69 (Firestore + Auth emulators), dist smoke, all 14 E2E suites (incl. phase18 12 steps). No APK built (on request only).
 - 0.12.1 — 2026-11-30 — Statements, receipts and report printouts stay black on white in the dark theme. Verified on minified `/dist` (`npm run verify:release`): unit 169/169, rules 55/55, dist smoke, all 13 E2E suites (phase16 now 10 steps).
 - 0.12.0 — 2026-11-30 — Phases 16–17: receipt paper size, customer photos, map pins (D-070 … D-074). Verified on minified `/dist` (`npm run verify:release`): unit 169/169, rules 55/55, dist smoke, all 13 E2E suites (incl. phase16 9, phase17 14 steps). No APK built (on request only).
@@ -71,6 +72,9 @@
 ## Completed 2026-11-30 (Phase 18, session 16)
 - Members and permissions (D-075 … D-082): Settings → Members, member logins on the free plan, per-page permissions in app and rules, costs hidden, live profile, offline profile cache (KI-042 fixed). Tests: unit 176/176, rules 69/69, 14 E2E suites.
 
+## Completed 2026-11-30 (Phase 19, session 17)
+- Customer Care of (D-083) and Work details (D-084), searchable by Care of name and company; Reports search with Care of column and search on print/CSV (D-085); Due date on Receivables aging (D-086). Tests: unit 183/183, rules 71/71, 15 E2E suites.
+
 ## Not started
 - None (all phases built; owner go-live / check steps remain).
 
@@ -86,6 +90,7 @@
 - Keep the readable source (`/src`) committed; `/dist` is only the minified copy (user asked 2026-11-25; already the case).
 
 ## Immediate next actions
+-8. ✅ Phase 19 released as 0.14.0. Owner: re-publish `firebase/firestore.rules` (FIREBASE_SETUP "Phase 19", KI-045), then add a Care of / company to one customer and try the Reports search and print. APK only on request.
 -7. ✅ Phase 18 released as 0.13.0. Owner: re-publish `firebase/firestore.rules`, **turn Firebase sign-up back on**, add one test member and sign in as it (FIREBASE_SETUP "Phase 18", KI-043). Open the app once online on each device (KI-044). APK only on request.
 -6. ✅ Phases 16–17 released as 0.12.0. Owner: re-publish `firebase/firestore.rules` (FIREBASE_SETUP "Phases 16–17"), print one receipt on the store printer (KI-033), check map pictures on PC/phone (KI-034). Next APK (only on request) must compile and test the Android changes (KI-036).
 -5. ✅ Phase 15 released as 0.11.0. Owner re-publishes `firebase/firestore.rules` (FIREBASE_SETUP "Phase 15") and opens Items once online so existing items get SKUs.

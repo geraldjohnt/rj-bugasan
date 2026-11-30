@@ -113,3 +113,7 @@ Restore makes the database equal to the file (writes every document, deletes doc
 - `usernames/{u}`: owner may create/update for staff (`{ email, uid, deleted? }`); `get` stays public for sign-in.
 - Members are not in backups (unchanged: `users`/`usernames` are never exported or restored).
 
+
+## Phase 19 (2026-11-30, built) — Care of, work details
+- `customers/{id}` may carry `careOf` (map or null) and `work` (map or null); `validCustomer` allows the keys and checks `validCareOf` / `validWork` (only the listed keys, strings, length limits). No new collections or indexes.
+- Search is done in the app on loaded customers (no Firestore query on these fields).

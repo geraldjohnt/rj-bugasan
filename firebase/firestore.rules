@@ -183,7 +183,7 @@ service cloud.firestore {
       return d.keys().hasAll(['name', 'nameLower', 'type', 'status', 'outstandingC', 'totalPurchasesC', 'alternateContacts'])
         && d.keys().hasOnly(['name', 'nameLower', 'type', 'system', 'address', 'contactNumber', 'email', 'facebook', 'notes', 'creditLimitC',
              'alternateContacts', 'outstandingC', 'totalPurchasesC', 'lastSaleDate', 'paidInstallments', 'paidOnTime', 'status',
-             'createdAt', 'createdBy', 'updatedAt', 'updatedBy', 'photos', 'mainPhoto', 'location'])
+             'createdAt', 'createdBy', 'updatedAt', 'updatedBy', 'photos', 'mainPhoto', 'location', 'careOf', 'work'])
         && d.name is string && d.name.size() > 0 && d.name.size() <= 120
         && d.nameLower == d.name.lower()
         && d.type in ['Household', 'Store', 'Reseller', 'Carinderia', 'Other']
@@ -193,7 +193,27 @@ service cloud.firestore {
         && (!('paidInstallments' in d) || nonNegInt(d.paidInstallments))
         && (!('paidOnTime' in d) || nonNegInt(d.paidOnTime))
         && d.alternateContacts is list && d.alternateContacts.size() <= 20
-        && validCustomerMedia(d);
+        && validCustomerMedia(d)
+        && validCareOf(d)
+        && validWork(d);
+    }
+    // Phase 19 (D-083): optional Care of person { name, contactNumber, notes }; null or absent = none.
+    // Phase 19 (D-084): optional work details (no pay amounts); null or absent = none.
+    function validWork(d) {
+      return !('work' in d) || d.work == null || (d.work is map
+        && d.work.keys().hasOnly(['company', 'position', 'department', 'address', 'payday', 'notes'])
+        && (!('company' in d.work) || (d.work.company is string && d.work.company.size() <= 120))
+        && (!('position' in d.work) || (d.work.position is string && d.work.position.size() <= 80))
+        && (!('department' in d.work) || (d.work.department is string && d.work.department.size() <= 80))
+        && (!('address' in d.work) || (d.work.address is string && d.work.address.size() <= 200))
+        && (!('payday' in d.work) || (d.work.payday is string && d.work.payday.size() <= 80))
+        && (!('notes' in d.work) || (d.work.notes is string && d.work.notes.size() <= 500)));
+    }
+    function validCareOf(d) {
+      return !('careOf' in d) || d.careOf == null || (d.careOf is map && d.careOf.keys().hasOnly(['name', 'contactNumber', 'notes'])
+        && d.careOf.name is string && d.careOf.name.size() > 0 && d.careOf.name.size() <= 120
+        && d.careOf.contactNumber is string && d.careOf.contactNumber.size() <= 30
+        && d.careOf.notes is string && d.careOf.notes.size() <= 500);
     }
     // Phase 17 (D-071 … D-074): photo summaries (small thumbnails) per slot, main photo, map pin.
     function validThumb(p) {

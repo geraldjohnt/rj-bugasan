@@ -31,6 +31,11 @@
 .form-stack.narrow { max-width: 560px; }
 .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-4) var(--sp-5); }
 .form-grid .span-2 { grid-column: span 2; }
+/* Phase 19: a titled group inside a form (customer "Care of"). */
+.form-section { border: 1px solid var(--border); border-radius: var(--radius-panel); padding: var(--sp-3) var(--sp-4) var(--sp-4); margin: 0; min-width: 0; display: grid; gap: var(--sp-3); }
+.form-section legend { font-weight: 600; padding: 0 var(--sp-1); }
+.form-section p { margin: 0; }
+.detail-lines { display: flex; flex-direction: column; gap: 2px; }
 .field { display: grid; gap: 6px; align-content: start; }
 .field-label { font-size: var(--fs-small); font-weight: 500; color: var(--text); }
 .req { color: var(--danger); }

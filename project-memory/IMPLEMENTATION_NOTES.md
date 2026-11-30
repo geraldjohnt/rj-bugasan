@@ -151,3 +151,10 @@ See root CLAUDE.md "Release procedure".
 - Demo mode: members in localStorage `rj-ims-demo-members` (plain demo passwords); session key holds the uid ('1' = admin, older sessions). Activity entries via the Mock adapter.
 - Reports: `hideCosts(tab, report)` drops cost columns (with their footer cells) and cost stats; reports flagged `costs: true` are hidden.
 - `npm run test:rules` now starts the Firestore **and Auth** emulators (`firebase.json` has `emulators.auth` on port 9099).
+
+## Phase 19 (2026-11-30) — Care of, work details, report search
+- Form fields are flat (`careOfName/careOfContact/careOfNotes`, `workCompany/workPosition/…` via `workKey()`); `validateCustomerForm` turns them into `careOf` / `work` maps, or `null` when all are blank. `updateCustomer` compares the maps with `JSON.stringify` and logs `changes.careOf` / `changes.work`.
+- `matchesCustomer` is the single customer search; it now includes `careOfName(c)` and `workCompany(c)`. Combobox pickers build their own `search` strings and add both.
+- Reports: `filterReportData(tab, data, search, { customersById, matchCustomer, skuById })` runs **before** each report is built (totals follow); Profit by item filters its built rows (`filterItemRows`). `addCareOfColumn` inserts the column after the customer column and an empty footer cell at the same index (footers are positional, `hideCosts` still works). The Reports page now also loads `customers` for Sales / Cash / Aging and `items` for Sales (SKU search).
+- Aging `dueDate` = min `dueDate` of the customer's unpaid rows (equals the oldest overdue when there is one).
+- Sample data adds Care of / work to existing sample customers where missing (idempotent).

@@ -76,6 +76,10 @@ Do steps 1–3 in one sitting: until the owner exists, the first person to compl
 7. **Check on the store PC** (Edge/Chrome/Firefox): sign in, one sale, one receipt print, one CSV export, one backup download (KI-009, KI-015, KI-019, KI-021).
 8. Hand the client the `/dist` folder (zip) or the GitHub Pages link, plus `guide.html` (also in the app's user menu → User guide).
 
+## Phase 19 — Care of, work details, report search (owner)
+1. Re-publish the rules once this is released: `npm run deploy:rules` (or paste `firebase/firestore.rules` into Firestore → Rules → Publish). No new indexes. Without this, saving a customer with a Care of or Work details is refused.
+2. Edit one customer: add a Care of and a company, then search for the Care of name in Customers and in Reports → Receivables aging, and print it.
+
 ## Phase 18 — members and permissions (owner)
 1. Re-publish the rules once this is released: `npm run deploy:rules` (or paste `firebase/firestore.rules` into Firestore → Rules → Publish). No new indexes. Without this, adding a member is refused and members get "permission" errors.
 2. **Turn public sign-up back on** (supersedes "close public sign-up" in the Phase 2 and Phases 11–12 steps, D-076): Authentication → Settings → User actions → tick **Enable create (sign-up)** → Save. The app creates member logins from your browser and needs this on. Accounts made by anyone else get no data (the rules need a member profile that only the admin can write) — KI-010.

@@ -8,16 +8,19 @@ import { useAuth } from '../../auth/AuthContext.jsx';
 import { useOnline } from '../../app/useOnline.js';
 import { actorOf, errorMessage } from '../../data/useData.js';
 import { centavosToPlain } from '../../domain/money.js';
-import { CUSTOMER_TYPES, validateCustomerForm, validateContactForm } from '../../domain/customers.js';
+import { CUSTOMER_TYPES, validateCustomerForm, validateContactForm, workSuggestions, WORK_FIELDS, workKey } from '../../domain/customers.js';
 import { createCustomer, updateCustomer, saveContact } from '../../data/customerService.js';
 
 const focusFirstError = (formEl) => setTimeout(() => { const el = formEl && formEl.querySelector('[aria-invalid="true"]'); if (el) el.focus(); }, 0);
 
+const blankWork = Object.fromEntries(WORK_FIELDS.map(([k]) => [workKey(k), '']));
+
 function initialCustomer(c) {
-  if (!c) return { name: '', type: 'Household', contactNumber: '', email: '', address: '', facebook: '', creditLimit: '', notes: '' };
+  if (!c) return { name: '', type: 'Household', contactNumber: '', email: '', address: '', facebook: '', creditLimit: '', notes: '', ...blankWork, careOfName: '', careOfContact: '', careOfNotes: '' };
   return {
     name: c.name, type: c.type || 'Other', contactNumber: c.contactNumber || '', email: c.email || '', address: c.address || '',
-    facebook: c.facebook || '', creditLimit: c.creditLimitC == null ? '' : centavosToPlain(c.creditLimitC), notes: c.notes || '',
+    facebook: c.facebook || '', ...Object.fromEntries(WORK_FIELDS.map(([k]) => [workKey(k), (c.work && c.work[k]) || ''])), creditLimit: c.creditLimitC == null ? '' : centavosToPlain(c.creditLimitC), notes: c.notes || '',
+    careOfName: (c.careOf && c.careOf.name) || '', careOfContact: (c.careOf && c.careOf.contactNumber) || '', careOfNotes: (c.careOf && c.careOf.notes) || '',
   };
 }
 
@@ -33,6 +36,8 @@ export function CustomerFormDialog({ open, onClose, adapter, customer, customers
   const formRef = React.useRef(null);
   React.useEffect(() => { if (open) { setForm(initialCustomer(customer)); setErrors({}); setError(null); } }, [open, customer && customer.id]);
   const set = (k) => (e) => { setForm((f) => ({ ...f, [k]: e.target.value })); if (errors[k]) setErrors((x) => ({ ...x, [k]: undefined })); };
+  const companies = React.useMemo(() => workSuggestions(customers, 'company'), [customers]);
+  const positions = React.useMemo(() => workSuggestions(customers, 'position'), [customers]);
   const sameName = form.name.trim() && customers.find((c) => c.nameLower === form.name.trim().toLowerCase() && (!customer || c.id !== customer.id));
 
   async function submit(e) {
@@ -66,6 +71,29 @@ export function CustomerFormDialog({ open, onClose, adapter, customer, customers
             help="Optional. You are warned when unpaid balances would go over it." />
           <TextAreaField label="Notes" value={form.notes} onChange={set('notes')} rows={2} className="span-2" />
         </div>
+        <fieldset className="form-section">
+          <legend>Work details <span className="muted">(optional)</span></legend>
+          <p className="muted small">Where the customer works. Only the company is used in searches. Do not record salary or other pay amounts.</p>
+          <div className="form-grid">
+            <TextField label="Work (company)" value={form.workCompany} onChange={set('workCompany')} error={errors.workCompany} list="work-company-names" autoComplete="off" placeholder="Company where the customer works" />
+            <datalist id="work-company-names">{companies.map((w) => <option key={w} value={w} />)}</datalist>
+            <TextField label="Position" value={form.workPosition} onChange={set('workPosition')} error={errors.workPosition} list="work-position-names" autoComplete="off" placeholder="e.g. Machine operator" />
+            <datalist id="work-position-names">{positions.map((w) => <option key={w} value={w} />)}</datalist>
+            <TextField label="Department" value={form.workDepartment} onChange={set('workDepartment')} error={errors.workDepartment} placeholder="e.g. Production" />
+            <TextField label="Payday schedule" value={form.workPayday} onChange={set('workPayday')} error={errors.workPayday} placeholder="e.g. 15th and 30th" help="When they get paid, not how much." />
+            <TextField label="Work address / branch" value={form.workAddress} onChange={set('workAddress')} error={errors.workAddress} className="span-2" placeholder="e.g. Plant 2, Km 7 Highway" />
+            <TextAreaField label="Work notes" value={form.workNotes} onChange={set('workNotes')} error={errors.workNotes} rows={2} className="span-2" placeholder="e.g. Night shift; visit after 6 PM" />
+          </div>
+        </fieldset>
+        <fieldset className="form-section">
+          <legend>Care of <span className="muted">(optional)</span></legend>
+          <p className="muted small">The person who orders, receives deliveries and pays on behalf of this customer. Leave blank if none.</p>
+          <div className="form-grid">
+            <TextField label="Care of" value={form.careOfName} onChange={set('careOfName')} error={errors.careOfName} placeholder="Person handling this customer" />
+            <TextField label="Care of contact number" value={form.careOfContact} onChange={set('careOfContact')} error={errors.careOfContact} inputMode="tel" placeholder="0917 123 4567" />
+            <TextAreaField label="Care of notes" value={form.careOfNotes} onChange={set('careOfNotes')} error={errors.careOfNotes} rows={2} className="span-2" placeholder="e.g. Handles delivery and collection" />
+          </div>
+        </fieldset>
         {sameName && <Banner tone="warning">Another customer is already named “{sameName.name}”. Check that this is not the same person.</Banner>}
       </form>
     </Dialog>

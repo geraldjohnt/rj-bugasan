@@ -100,3 +100,7 @@ Planned tests: see TESTING_STRATEGY.md.
 | E2E phase18, demo mode, file:// on /build — 12 steps (members list, add with permission grid, sign-in as member, menu/start page/No access/Settings tabs, buttons and profit hidden, member records a sale, admin grants costs + Items, Set password, activity log, delete + reserved username, sample stock member, phone layout) | PASS 12/12 | 2026-11-30 | screenshots checked (desktop dialog fixed to wrap; phone OK) |
 | E2E shell … phase17 on /build after Phase 18 | PASS (all 13 suites) | 2026-11-30 | No changes needed to earlier suites |
 | Phase 18 on the real Firebase project | Not run | — | Owner steps (FIREBASE_SETUP "Phase 18"), KI-043 |
+| Phase 19 unit/service: Care of and work validation, search, suggestions, save/edit/clear + activity log, report filters, aging due date, sample data | PASS 7 new (183/183 total) | 2026-11-30 | `tests/services/phase19.test.js` |
+| Security rules incl. Phase 19 (2 tests: services through rules; malformed careOf/work refused) | PASS (71/71 total) | 2026-11-30 | `tests/rules/phase19.rules.test.js` |
+| E2E phase19, demo mode, file:// on /build — 12 steps (list sub-text and search, details, add/edit with validation and suggestions, pickers, Collections, Reports search + Care of column + P&L no search, aging due date + print + CSV, phone width) | PASS | 2026-11-30 | `tests/e2e/phase19.e2e.js` |
+| Phase 19 on the real Firebase project | Not run | — | Owner re-publishes rules (FIREBASE_SETUP "Phase 19") |
