@@ -12,7 +12,7 @@ import { SampleDataPanel } from '../system/SampleData.jsx';
 import { AndroidAppPanel } from '../system/AndroidAppPanel.jsx';
 import { loadGeneralSettings, saveGeneralSettings, loadSalesSettings, saveSalesSettings } from '../../data/settingsRepo.js';
 import { FREQUENCY_LABELS, ALLOWED_COUNTS } from '../../domain/schedule.js';
-import { validateSalesSettings } from '../../domain/sales.js';
+import { validateSalesSettings, RECEIPT_SIZES } from '../../domain/sales.js';
 import { reminderText } from '../../domain/collections.js';
 
 const TABS = [
@@ -126,6 +126,11 @@ function SalesSettings({ adapter }) {
           <TextAreaField label="Reminder message" className="span-2" rows={3} value={values.reminderTemplate} onChange={set('reminderTemplate')} error={errors.reminderTemplate}
             help={<>Placeholders: {'{customer} {business} {amount} {sale} {installment} {dueDate}'}. Example: <em>{example}</em></>} />
           <TextField label="Receipt footer" className="span-2" value={values.receiptFooter} onChange={set('receiptFooter')} error={errors.receiptFooter} />
+          <div className="span-2">
+            <Segmented label="Receipt paper size" value={values.receiptSize || 'A5'} onChange={(v) => setValues({ ...values, receiptSize: v })}
+              options={Object.entries(RECEIPT_SIZES).map(([value, o]) => ({ value, label: o.label }))} />
+            <p className="field-help">{(RECEIPT_SIZES[values.receiptSize] || RECEIPT_SIZES.A5).help}. Used for sale and payment receipts; statements and reports print on A4. Choose the same paper in the print dialog if your printer asks.</p>
+          </div>
         </div>
       </Panel>
     </form>
