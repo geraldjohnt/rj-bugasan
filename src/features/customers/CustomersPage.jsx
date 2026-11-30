@@ -12,6 +12,8 @@ import { formatDate } from '../../domain/dates.js';
 import { CUSTOMER_TYPES, matchesCustomer } from '../../domain/customers.js';
 import { CustomerFormDialog } from './CustomerDialogs.jsx';
 import { ReliabilityBadge } from './CustomerBadges.jsx';
+import { Tabs } from '../../components/Feedback.jsx';
+import { CustomerAvatar, CustomersMap } from './CustomerMedia.jsx';
 
 /** All customers, live, sorted by name. Creates the built-in Walk-in customer the first time (owner, online). */
 export function useCustomers(adapter) {
@@ -37,6 +39,8 @@ export function CustomersPage({ adapter }) {
   const [status, setStatus] = React.useState('ACTIVE');
   const [balance, setBalance] = React.useState('');
   const [adding, setAdding] = React.useState(false);
+  const [view, setView] = React.useState(() => { try { return sessionStorage.getItem('rj-customers-view') || 'list'; } catch (e) { return 'list'; } });
+  const changeView = (v) => { setView(v); try { sessionStorage.setItem('rj-customers-view', v); } catch (e) { /* ignore */ } };
 
   const all = customers || [];
   const registered = all.filter((c) => !c.system);
@@ -46,7 +50,7 @@ export function CustomersPage({ adapter }) {
   const active = registered.filter((c) => c.status === 'ACTIVE');
 
   const columns = [
-    { key: 'name', header: 'Customer', className: 'key-col', render: (c) => <><Link to={`/customers/${c.id}`}>{c.name}</Link><span className="cell-sub">{c.system ? 'Built-in' : c.type}</span></> },
+    { key: 'name', header: 'Customer', className: 'key-col', render: (c) => <span className="customer-cell">{!c.system && <CustomerAvatar customer={c} size={32} />}<span><Link to={`/customers/${c.id}`}>{c.name}</Link><span className="cell-sub">{c.system ? 'Built-in' : c.type}</span></span></span> },
     { key: 'contact', header: 'Contact', render: (c) => <>{c.contactNumber || '—'}{(c.alternateContacts || []).length > 0 && <span className="cell-sub">+{c.alternateContacts.length} alternate</span>}</> },
     { key: 'outstanding', header: 'Outstanding', align: 'right', render: (c) => (c.outstandingC ? <strong>{formatMoney(c.outstandingC)}</strong> : formatMoney(0)) },
     { key: 'limit', header: 'Credit limit', align: 'right', render: (c) => (c.creditLimitC == null ? '—' : <>{formatMoney(c.creditLimitC)}{overLimit(c) && <span className="cell-sub delta-out">Over limit</span>}</>) },
@@ -74,7 +78,10 @@ export function CustomersPage({ adapter }) {
           <SelectField label="Status" value={status} onChange={(e) => setStatus(e.target.value)} options={[{ value: 'ACTIVE', label: 'Active' }, { value: 'ARCHIVED', label: 'Archived' }, { value: '', label: 'All' }]} />
           <span className="toolbar-end">{customers ? `${rows.length} shown` : ''}</span>
         </div>
-        {!customers ? <LoadingRows label="Loading customers" /> : (
+        <Tabs label="Customers view" tabs={[{ value: 'list', label: 'List' }, { value: 'map', label: 'Map' }]} value={view} onChange={changeView} />
+        {customers && view === 'map' && <CustomersMap customers={rows.filter((c) => !c.system)}
+          popupOf={(c) => [c.contactNumber, c.outstandingC ? `Balance ${formatMoney(c.outstandingC)}` : 'No balance', c.location.note].filter(Boolean)} />}
+        {view === 'map' ? null : !customers ? <LoadingRows label="Loading customers" /> : (
           <DataTable caption="Customers" columns={columns} rows={registered.length ? rows : []} rowClassName={(c) => (c.status === 'ARCHIVED' || c.system ? 'is-muted' : '')}
             empty={registered.length
               ? <EmptyState icon="search" title="No matching customers">Change the search or filters.</EmptyState>

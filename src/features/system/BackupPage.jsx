@@ -88,6 +88,7 @@ export function BackupPage({ adapter }) {
   const [file, setFile] = React.useState(null);
   const [fileError, setFileError] = React.useState(null);
   const [confirming, setConfirming] = React.useState(false);
+  const [includePhotos, setIncludePhotos] = React.useState(true);
   const inputRef = React.useRef(null);
 
   if (!isOwner) return <div className="page stack"><PageHeader title="Backup" /><Panel><EmptyState icon="lock" title="Only the owner can back up and restore" /></Panel></div>;
@@ -95,7 +96,7 @@ export function BackupPage({ adapter }) {
   async function download() {
     setBusy(true); setError(null);
     try {
-      const b = await exportBackup(adapter, actorOf(auth.user));
+      const b = await exportBackup(adapter, actorOf(auth.user), new Date(), { includePhotos });
       const name = backupFileName(b.exportedAt, business.general && business.general.businessName);
       downloadJson(name, b);
       const total = Object.values(b.counts).reduce((x, y) => x + y, 0);
@@ -123,6 +124,7 @@ export function BackupPage({ adapter }) {
 
       <Panel title="Download a backup" actions={<Button variant="primary" icon="download" onClick={download} loading={busy} disabled={!online}>Download backup</Button>}>
         <p>Saves every item, movement, customer, sale, installment, payment, restock, supplier, expense, reminder, setting and activity-log entry in one file (JSON). Keep it on a USB drive or email it to yourself.</p>
+        <label className="checkbox"><input type="checkbox" checked={includePhotos} onChange={(e) => setIncludePhotos(e.target.checked)} />Include customer photos (the file is larger; without them, a restore keeps the photos already saved)</label>
         <p className="muted">{last && last.lastBackupAt
           ? <>Last backup: <strong>{formatDateTime(last.lastBackupAt)}</strong> ({age === 0 ? 'today' : `${age} day${age === 1 ? '' : 's'} ago`}){last.lastBackupRecords ? `, ${last.lastBackupRecords} records` : ''}{last.lastBackupByName ? ` by ${last.lastBackupByName}` : ''}.</>
           : 'No backup has been downloaded yet.'}</p>

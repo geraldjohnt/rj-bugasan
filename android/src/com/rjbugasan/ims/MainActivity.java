@@ -1,12 +1,14 @@
 package com.rjbugasan.ims;
 
 import android.app.Activity;
+import android.Manifest;
 import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
@@ -23,6 +25,7 @@ import android.util.Base64;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
+import android.webkit.GeolocationPermissions;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -45,10 +48,13 @@ import java.io.OutputStream;
 public class MainActivity extends Activity {
     private static final String START_URL = "file:///android_asset/www/index.html";
     private static final int FILE_CHOOSER_REQUEST = 1001;
+    private static final int LOCATION_REQUEST = 1002;
     private static final String SAVE_FOLDER = "RJ Inventory";
 
     private WebView webView;
     private ValueCallback<Uri[]> fileCallback;
+    private GeolocationPermissions.Callback geoCallback;
+    private String geoOrigin;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -75,6 +81,7 @@ public class MainActivity extends Activity {
         s.setSupportZoom(false);
         s.setTextZoom(100);
         s.setSupportMultipleWindows(false);     // target=_blank (user guide) opens in the same view; Back returns
+        s.setGeolocationEnabled(true);          // Phase 17: "Use my location" for a customer's map pin
 
         webView.addJavascriptInterface(new Bridge(), "RJAndroid");
         webView.setWebViewClient(new WebViewClient() {
@@ -90,7 +97,7 @@ public class MainActivity extends Activity {
                 fileCallback = callback;
                 Intent pick = new Intent(Intent.ACTION_GET_CONTENT);
                 pick.addCategory(Intent.CATEGORY_OPENABLE);
-                pick.setType("*/*"); // backups are .json, which phones often report as a generic file type
+                pick.setType(acceptsImagesOnly(params) ? "image/*" : "*/*"); // backups are .json, which phones often report as a generic file type
                 if (params != null && params.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE) {
                     pick.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
                 }
@@ -103,6 +110,15 @@ public class MainActivity extends Activity {
                     return false;
                 }
             }
+
+            /** Phase 17: the page asks for the location (Use my location). Ask Android for the permission once. */
+            @Override
+            public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback callback) {
+                if (hasLocationPermission()) { callback.invoke(origin, true, false); return; }
+                geoOrigin = origin;
+                geoCallback = callback;
+                requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION}, LOCATION_REQUEST);
+            }
         });
         webView.setDownloadListener((url, userAgent, contentDisposition, mimeType, length) -> {
             if (url != null && (url.startsWith("http://") || url.startsWith("https://"))) openExternally(Uri.parse(url));
@@ -110,6 +126,35 @@ public class MainActivity extends Activity {
 
         if (savedInstanceState != null) webView.restoreState(savedInstanceState);
         else webView.loadUrl(START_URL);
+    }
+
+    private static boolean acceptsImagesOnly(WebChromeClient.FileChooserParams params) {
+        if (params == null || params.getAcceptTypes() == null) return false;
+        boolean any = false;
+        for (String t : params.getAcceptTypes()) {
+            if (t == null || t.isEmpty()) continue;
+            if (!t.startsWith("image/")) return false;
+            any = true;
+        }
+        return any;
+    }
+
+    private boolean hasLocationPermission() {
+        return checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                || checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        if (requestCode == LOCATION_REQUEST) {
+            boolean granted = false;
+            for (int r : grantResults) if (r == PackageManager.PERMISSION_GRANTED) granted = true;
+            if (geoCallback != null) geoCallback.invoke(geoOrigin, granted, false);
+            geoCallback = null;
+            geoOrigin = null;
+            return;
+        }
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
     }
 
     /** Keep the app clear of the status bar, navigation bar, notch and keyboard (Android 15 draws edge to edge). */
@@ -196,7 +241,16 @@ public class MainActivity extends Activity {
 
     // ---------------------------------------------------------------- printing
 
-    private void printPage(String title) {
+    /** Phase 16 (D-070): receipts print on A5 (default), A4 or Half A5 (148 × 105 mm); everything else on A4. */
+    private static PrintAttributes.MediaSize mediaFor(String paper) {
+        if ("A5".equals(paper)) return PrintAttributes.MediaSize.ISO_A5;
+        if ("HALF_A5".equals(paper)) return new PrintAttributes.MediaSize("RJ_HALF_A5", "Half A5 (148 x 105 mm)", 5827, 4134);
+        return PrintAttributes.MediaSize.ISO_A4;
+    }
+
+    private void printPage(String title) { printPage(title, null); }
+
+    private void printPage(String title, String paper) {
         if (webView == null) return;
         PrintManager pm = (PrintManager) getSystemService(Context.PRINT_SERVICE);
         if (pm == null) { toast("Printing is not available on this phone."); return; }
@@ -214,7 +268,7 @@ public class MainActivity extends Activity {
                 if (webView != null) webView.evaluateJavascript("window.dispatchEvent(new Event('afterprint'));", null);
             }
         };
-        pm.print(jobName, outer, new PrintAttributes.Builder().setMediaSize(PrintAttributes.MediaSize.ISO_A4).build());
+        pm.print(jobName, outer, new PrintAttributes.Builder().setMediaSize(mediaFor(paper)).build());
     }
 
     // ---------------------------------------------------------------- saving files
@@ -285,6 +339,9 @@ public class MainActivity extends Activity {
     private class Bridge {
         @JavascriptInterface
         public void print(final String title) { runOnUiThread(() -> printPage(title)); }
+
+        @JavascriptInterface
+        public void printOn(final String title, final String paper) { runOnUiThread(() -> printPage(title, paper)); }
 
         @JavascriptInterface
         public void saveFile(String fileName, String mimeType, String base64) { MainActivity.this.saveFile(fileName, mimeType, base64); }

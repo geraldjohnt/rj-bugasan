@@ -12,7 +12,13 @@
   if (!bridge) return;
 
   window.print = function () {
-    try { bridge.print(document.title || 'RJ Inventory'); } catch (e) { /* ignore */ }
+    // Phase 16 (D-070): receipts carry their paper size (A5, A4, HALF_A5) for the print dialog.
+    var doc = document.querySelector('.print-root [data-paper]');
+    var paper = doc ? doc.getAttribute('data-paper') : '';
+    try {
+      if (paper && bridge.printOn) bridge.printOn(document.title || 'RJ Inventory', paper);
+      else bridge.print(document.title || 'RJ Inventory');
+    } catch (e) { /* ignore */ }
   };
 
   function saveFromHref(href, fileName) {

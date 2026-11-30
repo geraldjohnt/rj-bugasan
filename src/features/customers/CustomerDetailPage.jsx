@@ -1,4 +1,4 @@
-/* Customer detail (Phases 5–7): balance + reliability header; tabs Summary, Sales, Payments, Schedule, Contacts, Statement. */
+/* Customer detail (Phases 5–7, 17): balance + reliability header; tabs Summary, Sales, Payments, Schedule, Contacts, Photos & map, Statement. */
 import { PageHeader, Panel, Banner, EmptyState, LoadingRows, Badge, Tabs } from '../../components/Feedback.jsx';
 import { Button, IconButton } from '../../components/Button.jsx';
 import { Icon } from '../../components/Icon.jsx';
@@ -21,10 +21,12 @@ import { SalesTable, PaymentsTable, ScheduleTable, byDateDesc } from '../sales/S
 import { RecordPaymentDialog, VoidPaymentDialog } from '../sales/PaymentDialogs.jsx';
 import { usePrint, useBusiness, PaymentReceipt, StatementDoc } from '../sales/Print.jsx';
 import { currentPromises } from '../../domain/promises.js';
+import { CustomerAvatar, PhotosSection, LocationSection, MapLinks } from './CustomerMedia.jsx';
+import { formatLatLng } from '../../domain/customerMedia.js';
 
 const TABS = [
   { value: 'summary', label: 'Summary' }, { value: 'sales', label: 'Sales' }, { value: 'payments', label: 'Payments' },
-  { value: 'schedule', label: 'Schedule' }, { value: 'contacts', label: 'Contacts' }, { value: 'statement', label: 'Statement' },
+  { value: 'schedule', label: 'Schedule' }, { value: 'contacts', label: 'Contacts' }, { value: 'photos', label: 'Photos & map' }, { value: 'statement', label: 'Statement' },
 ];
 
 export function ContactCard({ c, onEdit, onRemove }) {
@@ -81,7 +83,7 @@ export function CustomerDetailPage({ adapter, id, tab = 'summary' }) {
       <div>
         <Link to="/customers" className="back-link"><Icon name="back" size={16} />Customers</Link>
         <PageHeader
-          title={<span className="page-title-row">{c.name} <ReliabilityBadge customer={c} />{!active && <Badge>Archived</Badge>}{c.system && <Badge>Built-in</Badge>}</span>}
+          title={<span className="page-title-row">{!c.system && <CustomerAvatar customer={c} size={44} />}{c.name} <ReliabilityBadge customer={c} />{!active && <Badge>Archived</Badge>}{c.system && <Badge>Built-in</Badge>}</span>}
           description={c.system ? 'Built-in customer for fully paid counter sales. It cannot be edited or archived.' : [c.type, c.contactNumber, c.address].filter(Boolean).join(' · ')}
           actions={<div className="button-row">
             {active && <Button variant="primary" icon="newSale" onClick={() => navigate(`/sales/new?customer=${id}`)}>New sale</Button>}
@@ -110,6 +112,9 @@ export function CustomerDetailPage({ adapter, id, tab = 'summary' }) {
               <div><dt>Email</dt><dd>{c.email || '—'}</dd></div>
               <div><dt>Facebook</dt><dd>{c.facebook || '—'}</dd></div>
               <div className="span-2"><dt>Address</dt><dd>{c.address || '—'}</dd></div>
+              {!c.system && <div className="span-2"><dt>Map pin</dt><dd>{c.location
+                ? <span className="location-inline"><span className="mono">{formatLatLng(c.location)}</span>{c.location.note && <span className="muted">· {c.location.note}</span>}<MapLinks location={c.location} /></span>
+                : <><span className="muted">Not set. </span><Link to={`/customers/${id}/photos`}>Set location</Link></>}</dd></div>}
               <div><dt>Last sale</dt><dd>{c.lastSaleDate ? formatDate(c.lastSaleDate) : '—'}</dd></div>
               <div><dt>Primary alternate contact</dt><dd>{contacts[0] ? `${contacts[0].name}${contacts[0].contactNumber ? ' · ' + contacts[0].contactNumber : ''}` : '—'}</dd></div>
               {c.notes && <div className="span-2"><dt>Notes</dt><dd>{c.notes}</dd></div>}
@@ -142,6 +147,16 @@ export function CustomerDetailPage({ adapter, id, tab = 'summary' }) {
               : <div className="contact-grid">{contacts.map((ct) => <ContactCard key={ct.id} c={ct}
                   onEdit={online && !c.system ? () => setDialog({ kind: 'contact', contact: ct }) : null}
                   onRemove={() => setDialog({ kind: 'removeContact', contact: ct })} />)}</div>}
+          </div>
+        )}
+        {current === 'photos' && (
+          <div className="panel-body stack">
+            {c.system ? <EmptyState icon="image" title="No photos for the Walk-in customer" /> : <>
+              <h3 className="section-title">Photos</h3>
+              <PhotosSection adapter={adapter} customer={{ ...c, id }} />
+              <h3 className="section-title">Location</h3>
+              <LocationSection adapter={adapter} customer={{ ...c, id }} />
+            </>}
           </div>
         )}
         {current === 'statement' && (

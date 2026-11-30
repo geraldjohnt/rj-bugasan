@@ -6,7 +6,7 @@ rules_version = '2';
  * Scope: Phase 2 (owner bootstrap, users, usernames, settings), Phase 4 (items, inventoryMovements, stockCounts,
  * activityLogs), Phase 5 (customers), Phases 6–7 (counters, sales, installments, payments), Phase 8 (suppliers, restocks,
  * expenses), Phase 9 (calendarEvents), Phase 11 (opening balances, backup restore) and Phase 13 (batches, supplier codes,
- * sale charges).
+ * sale charges) and Phase 17 (customer photos and map pin).
  * Every other path is denied until its phase adds rules.
  * Cross-document consistency (item quantity == sum of its movements) is enforced by client transactions (KI-003, D-016);
  * these rules enforce per-document shape and invariants.
@@ -126,7 +126,7 @@ service cloud.firestore {
       return d.keys().hasAll(['name', 'nameLower', 'type', 'status', 'outstandingC', 'totalPurchasesC', 'alternateContacts'])
         && d.keys().hasOnly(['name', 'nameLower', 'type', 'system', 'address', 'contactNumber', 'email', 'facebook', 'notes', 'creditLimitC',
              'alternateContacts', 'outstandingC', 'totalPurchasesC', 'lastSaleDate', 'paidInstallments', 'paidOnTime', 'status',
-             'createdAt', 'createdBy', 'updatedAt', 'updatedBy'])
+             'createdAt', 'createdBy', 'updatedAt', 'updatedBy', 'photos', 'mainPhoto', 'location'])
         && d.name is string && d.name.size() > 0 && d.name.size() <= 120
         && d.nameLower == d.name.lower()
         && d.type in ['Household', 'Store', 'Reseller', 'Carinderia', 'Other']
@@ -135,7 +135,25 @@ service cloud.firestore {
         && nonNegInt(d.outstandingC) && nonNegInt(d.totalPurchasesC)
         && (!('paidInstallments' in d) || nonNegInt(d.paidInstallments))
         && (!('paidOnTime' in d) || nonNegInt(d.paidOnTime))
-        && d.alternateContacts is list && d.alternateContacts.size() <= 20;
+        && d.alternateContacts is list && d.alternateContacts.size() <= 20
+        && validCustomerMedia(d);
+    }
+    // Phase 17 (D-071 … D-074): photo summaries (small thumbnails) per slot, main photo, map pin.
+    function validThumb(p) {
+      return p is map && p.keys().hasOnly(['thumb', 'width', 'height', 'bytes', 'at'])
+        && p.thumb is string && p.thumb.size() <= 20000 && p.thumb.matches('^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$')
+        && nonNegInt(p.width) && nonNegInt(p.height) && nonNegInt(p.bytes) && p.bytes <= 716800;
+    }
+    function validCustomerMedia(d) {
+      return (!('photos' in d) || (d.photos is map && d.photos.keys().hasOnly(['CUSTOMER', 'PLACE', 'ID'])
+            && (!('CUSTOMER' in d.photos) || validThumb(d.photos.CUSTOMER))
+            && (!('PLACE' in d.photos) || validThumb(d.photos.PLACE))
+            && (!('ID' in d.photos) || validThumb(d.photos.ID))))
+        && (!('mainPhoto' in d) || d.mainPhoto == null || ('photos' in d && d.mainPhoto in d.photos))
+        && (!('location' in d) || d.location == null || (d.location is map && d.location.keys().hasOnly(['lat', 'lng', 'note'])
+            && d.location.lat is number && d.location.lat >= -90 && d.location.lat <= 90
+            && d.location.lng is number && d.location.lng >= -180 && d.location.lng <= 180
+            && d.location.note is string && d.location.note.size() <= 200));
     }
     match /customers/{id} {
       allow read: if isActive();
@@ -381,6 +399,23 @@ service cloud.firestore {
     }
 
     // ---- Activity log (BR-093): append-only ---------------------------------------------------------------
+    // Phase 17 (D-071, D-072): one document per photo, id <customerId>_<slot>; shrunk in the browser to ≤ 700 KB.
+    // Replacing overwrites the document; deleting removes it. Only signed-in users can see photos (ID photos are personal).
+    function validCustomerPhoto(id, d) {
+      return d.keys().hasOnly(['customerId', 'slot', 'dataUrl', 'width', 'height', 'bytes', 'updatedAt', 'updatedBy'])
+        && d.slot in ['CUSTOMER', 'PLACE', 'ID']
+        && d.customerId is string && d.customerId != 'WALK_IN' && id == d.customerId + '_' + d.slot
+        && exists(/databases/$(database)/documents/customers/$(d.customerId))
+        && d.dataUrl is string && d.dataUrl.size() <= 960000 && d.dataUrl.matches('^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$')
+        && nonNegInt(d.width) && nonNegInt(d.height) && nonNegInt(d.bytes) && d.bytes <= 716800
+        && d.updatedBy == request.auth.uid;
+    }
+    match /customerPhotos/{id} {
+      allow read: if isActive();
+      allow create, update: if isOwner() && validCustomerPhoto(id, request.resource.data);
+      allow delete: if isOwner();
+    }
+
     match /activityLogs/{id} {
       allow read: if isOwner();
       allow create: if isActive() && request.resource.data.by == request.auth.uid
@@ -401,7 +436,7 @@ service cloud.firestore {
     }
     match /{col}/{id} {
       allow create, update, delete: if col in ['counters', 'items', 'inventoryMovements', 'stockCounts', 'customers', 'sales',
-          'installments', 'payments', 'suppliers', 'restocks', 'expenses', 'calendarEvents', 'activityLogs']
+          'installments', 'payments', 'suppliers', 'restocks', 'expenses', 'calendarEvents', 'activityLogs', 'customerPhotos']
         && restoring();
     }
     match /settings/{doc} {

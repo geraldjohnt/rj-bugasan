@@ -435,3 +435,39 @@ path.chart-cash { fill: var(--series-2); }
 .poster-preview { position: sticky; top: 0; text-align: center; }
 .poster-preview img { width: 100%; height: auto; border-radius: 8px; border: 1px solid var(--border); box-shadow: 0 4px 16px rgba(0,0,0,.12); background: #f5ecd6; }
 @media (max-width: 760px) { .poster-layout { grid-template-columns: 1fr; } .poster-preview { position: static; } }
+
+/* ---------- Phase 17: customer photos and map pin (D-071 … D-074) ---------- */
+.avatar { flex: none; display: inline-block; border-radius: 50%; object-fit: cover; background: var(--surface-2); border: 1px solid var(--border); vertical-align: middle; }
+.avatar-initials { display: inline-flex; align-items: center; justify-content: center; font-weight: 600; color: var(--text-muted); }
+.page-title-row .avatar { margin-right: var(--sp-2); }
+.customer-cell { display: inline-flex; align-items: center; gap: var(--sp-3); }
+.customer-cell > span { display: grid; }
+.photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: var(--sp-4); }
+.photo-card { display: grid; gap: var(--sp-2); align-content: start; padding: var(--sp-3); border: 1px solid var(--border); border-radius: var(--radius-control, 8px); }
+.photo-card-head { display: flex; align-items: center; gap: var(--sp-2); }
+.photo-thumb { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 100%; aspect-ratio: 1; padding: 0; border: 0; border-radius: 6px; overflow: hidden; background: var(--surface-2); color: var(--text-muted); font: inherit; font-size: var(--fs-small); }
+button.photo-thumb { cursor: zoom-in; }
+button.photo-thumb:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.photo-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.photo-meta { font-size: var(--fs-caption); }
+.photo-actions { display: flex; flex-wrap: wrap; gap: var(--sp-1, 4px); align-items: center; }
+.photo-full { display: flex; justify-content: center; background: var(--surface-2); border-radius: 6px; }
+.photo-full img { max-width: 100%; max-height: 70vh; object-fit: contain; }
+.map-wrap { position: relative; display: grid; gap: var(--sp-2); }
+.map { width: 100%; border: 1px solid var(--border); border-radius: var(--radius-control, 8px); background: var(--surface-2); z-index: 0; }
+.map-toolbar { display: flex; gap: var(--sp-1, 4px); }
+.map-kind { padding: 3px 10px; border: 1px solid var(--border); border-radius: 999px; background: transparent; color: var(--text-muted); font: inherit; font-size: var(--fs-small); cursor: pointer; }
+.map-kind.is-on { background: var(--surface-2); color: var(--text); border-color: var(--border-strong); }
+.map-note { font-size: var(--fs-small); color: var(--text-muted); }
+.location-section { display: grid; gap: var(--sp-3); }
+.location-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--sp-3); align-items: center; }
+.location-inline { display: inline-flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; }
+.location-tools { display: grid; gap: var(--sp-3); margin-top: var(--sp-3); }
+.location-link { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--sp-2); align-items: end; }
+.mono { font-family: var(--font-mono, ui-monospace, monospace); font-size: 0.92em; }
+.leaflet-container { font: inherit; font-size: var(--fs-small); }
+.leaflet-popup-content a { color: #1d4ed8; }
+@media (max-width: 767px) {
+  .photo-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-2); }
+  .location-link { grid-template-columns: 1fr; }
+}

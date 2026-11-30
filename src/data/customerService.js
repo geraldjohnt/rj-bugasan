@@ -6,6 +6,7 @@
 import { DomainError } from '../domain/errors.js';
 import { formatMoney } from '../domain/money.js';
 import { WALK_IN, WALK_IN_ID, assertEditable, assertArchivable, upsertContact } from '../domain/customers.js';
+import { assertSlot, validatePhoto, photoDocId, nextMain, PHOTO_LABELS, validateLocation, formatLatLng } from '../domain/customerMedia.js';
 import { logWrite } from './activityLog.js';
 import { assertOnline } from './inventoryService.js';
 
@@ -116,5 +117,83 @@ export async function removeContact(adapter, actor, customerId, contactId) {
     if (!gone) return;
     tx.update('customers', customerId, { alternateContacts: c.alternateContacts.filter((x) => x.id !== contactId), ...stamp(adapter, actor) });
     logWrite(tx, adapter, actor, { action: 'CONTACT_REMOVE', entityType: 'customer', entityId: customerId, summary: `Removed alternate contact ${gone.name} from ${c.name}` });
+  });
+}
+
+/* ------------------------------------------------------------------ Phase 17: photos and location (D-071 … D-074) */
+
+/**
+ * Save or replace one photo. photo: output of shrinkPhoto (dataUrl, thumb, width, height). Replacing overwrites the
+ * same document (customerPhotos/{customerId}_{slot}), so the old picture is gone; nothing else keeps a copy.
+ */
+export async function savePhoto(adapter, actor, customerId, slot, photo) {
+  assertOnline();
+  assertSlot(slot);
+  const p = validatePhoto(photo);
+  return adapter.runTransaction(async (tx) => {
+    const c = await readCustomer(tx, customerId);
+    assertEditable(c);
+    const replaced = !!(c.photos && c.photos[slot]);
+    const at = new Date().toISOString();
+    tx.set('customerPhotos', photoDocId(customerId, slot), {
+      customerId, slot, dataUrl: p.dataUrl, width: p.width, height: p.height, bytes: p.bytes, ...stamp(adapter, actor),
+    });
+    const photos = { ...(c.photos || {}), [slot]: { thumb: p.thumb, width: p.width, height: p.height, bytes: p.bytes, at } };
+    tx.update('customers', customerId, { photos, mainPhoto: nextMain(c.mainPhoto, Object.keys(photos)), ...stamp(adapter, actor) });
+    logWrite(tx, adapter, actor, {
+      action: replaced ? 'CUSTOMER_PHOTO_REPLACE' : 'CUSTOMER_PHOTO_ADD', entityType: 'customer', entityId: customerId,
+      summary: `${replaced ? 'Replaced' : 'Added'} ${PHOTO_LABELS[slot]} photo of ${c.name} (${Math.round(p.bytes / 1024)} KB)`,
+    });
+    return { replaced };
+  });
+}
+
+/** Delete one photo: its document is deleted and the summary removed. The next photo becomes main if needed. */
+export async function deletePhoto(adapter, actor, customerId, slot) {
+  assertOnline();
+  assertSlot(slot);
+  return adapter.runTransaction(async (tx) => {
+    const c = await readCustomer(tx, customerId);
+    assertEditable(c);
+    tx.delete('customerPhotos', photoDocId(customerId, slot));
+    if (!c.photos || !c.photos[slot]) return;
+    const photos = { ...c.photos };
+    delete photos[slot];
+    tx.update('customers', customerId, { photos, mainPhoto: nextMain(c.mainPhoto, Object.keys(photos)), ...stamp(adapter, actor) });
+    logWrite(tx, adapter, actor, { action: 'CUSTOMER_PHOTO_DELETE', entityType: 'customer', entityId: customerId, summary: `Deleted ${PHOTO_LABELS[slot]} photo of ${c.name}` });
+  });
+}
+
+export async function setMainPhoto(adapter, actor, customerId, slot) {
+  assertOnline();
+  assertSlot(slot);
+  return adapter.runTransaction(async (tx) => {
+    const c = await readCustomer(tx, customerId);
+    assertEditable(c);
+    if (!c.photos || !c.photos[slot]) throw new DomainError('PHOTO_MISSING', 'This photo no longer exists.');
+    if (c.mainPhoto === slot) return;
+    tx.update('customers', customerId, { mainPhoto: slot, ...stamp(adapter, actor) });
+    logWrite(tx, adapter, actor, { action: 'CUSTOMER_UPDATE', entityType: 'customer', entityId: customerId, summary: `Set the ${PHOTO_LABELS[slot]} photo as main photo of ${c.name}` });
+  });
+}
+
+/** The full photo (data URL and size), or null. Read only when the photo is opened. */
+export async function getPhoto(adapter, customerId, slot) {
+  return adapter.get('customerPhotos', photoDocId(customerId, slot));
+}
+
+/** Set (location = { lat, lng, note }) or clear (null) the customer's map pin. */
+export async function setLocation(adapter, actor, customerId, location) {
+  assertOnline();
+  const loc = location == null ? null : validateLocation(location);
+  return adapter.runTransaction(async (tx) => {
+    const c = await readCustomer(tx, customerId);
+    assertEditable(c);
+    tx.update('customers', customerId, { location: loc, ...stamp(adapter, actor) });
+    logWrite(tx, adapter, actor, {
+      action: 'CUSTOMER_UPDATE', entityType: 'customer', entityId: customerId,
+      summary: loc ? `${c.location ? 'Moved' : 'Set'} the map pin of ${c.name} (${formatLatLng(loc)})` : `Removed the map pin of ${c.name}`,
+      changes: { location: { from: c.location || null, to: loc } },
+    });
   });
 }

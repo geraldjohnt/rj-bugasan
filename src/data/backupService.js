@@ -7,14 +7,14 @@
  * Backup screen warns if a restore was interrupted so it can be run again.
  */
 import { DomainError } from '../domain/errors.js';
-import { BACKUP_COLLECTIONS, RESTORE_WORD, buildBackup, planRestore, chunk, COLLECTION_LABELS } from '../domain/backup.js';
+import { BACKUP_COLLECTIONS, RESTORE_WORD, buildBackup, planRestore, chunk, COLLECTION_LABELS, PHOTOS_COLLECTION } from '../domain/backup.js';
 import { assertOnline } from './inventoryService.js';
 
 const BATCH_SIZE = 400; // Firestore allows 500 writes per batch
 
-async function readAll(adapter) {
+async function readAll(adapter, includePhotos = true) {
   const docsByCol = {};
-  for (const col of BACKUP_COLLECTIONS) docsByCol[col] = await adapter.query(col, {});
+  for (const col of BACKUP_COLLECTIONS) if (includePhotos || col !== PHOTOS_COLLECTION) docsByCol[col] = await adapter.query(col, {});
   return docsByCol;
 }
 
@@ -22,16 +22,16 @@ async function readAll(adapter) {
  * Build a backup of the whole database. Records the time in settings/backup and logs it.
  * Returns the backup object (the caller turns it into a download).
  */
-export async function exportBackup(adapter, actor, now = new Date()) {
+export async function exportBackup(adapter, actor, now = new Date(), { includePhotos = true } = {}) {
   assertOnline();
-  const docsByCol = await readAll(adapter);
+  const docsByCol = await readAll(adapter, includePhotos);
   const exportedAt = now.toISOString();
-  const backup = buildBackup(docsByCol, { exportedAt, exportedBy: actor.displayName || actor.uid, isTimestamp: (v) => adapter.isTimestamp(v) });
+  const backup = buildBackup(docsByCol, { exportedAt, exportedBy: actor.displayName || actor.uid, isTimestamp: (v) => adapter.isTimestamp(v), includePhotos });
   const total = Object.values(backup.counts).reduce((a, b) => a + b, 0);
   await adapter.set('settings', 'backup', { lastBackupAt: exportedAt, lastBackupBy: actor.uid, lastBackupByName: actor.displayName || '', lastBackupRecords: total, updatedAt: adapter.serverTime(), updatedBy: actor.uid });
   await adapter.set('activityLogs', adapter.newId(), {
     at: adapter.serverTime(), by: actor.uid, byName: actor.displayName || '', action: 'BACKUP_EXPORT', entityType: 'backup', entityId: 'backup',
-    summary: `Downloaded a backup of ${total} records`, changes: { counts: backup.counts },
+    summary: `Downloaded a backup of ${total} records${includePhotos ? '' : ' (without customer photos)'}`, changes: { counts: backup.counts },
   });
   return backup;
 }
