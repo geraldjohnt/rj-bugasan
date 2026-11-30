@@ -113,3 +113,15 @@ Never mark a phase complete until its acceptance criteria are verified.
 - **Status:** Implemented and tested (2026-11-28) in demo mode, Mock adapter and the Firestore emulator. Released as 0.11.0 (2026-11-28). Remaining for "Verified": owner re-publishes rules (FIREBASE_SETUP "Phase 15").
 - **Built:** `checkItemExpense`, `checkCreditPrice`, item expense in `expenseBreakdown` / `planReceipt` / `planReceiptEdit` (domain/purchasing.js); `receiveRestock` / `editReceipt` item expenses + credit price; SKU helpers (domain/inventory.js), `reserveSku`, `ensureSkus`, uniqueness (inventoryService); `useSkus` hook; `domain/promises.js`; `recordPayment` promise, `addPromise`, `voidPayment` removes promises (paymentService); promise-aware `paidOnTime`; calendar PROMISE category; Record payment promise box, Add promise dialog, schedule Promised column, Collections Promised tab, statement section; rules (expenses.itemId, sku counters, installments.promises); sample data; guide; tests.
 - **Decisions:** D-065 … D-069.
+
+## Phase 16 — Receipt paper size
+- **Scope:** Settings → Sales "Receipt paper size" (A5 default, A4, Half A5 148 × 105 mm) (D-070); sale and payment receipts print at that size with `@page size` and a fitting layout (compact for Half A5); statements/reports unchanged; sample data (setting left at A5); guide; tests.
+- **Acceptance:** setting saved and shown; each receipt prints at the chosen size (print preview in Chrome/Edge); Half A5 layout readable and runs onto a second page when long; statements/reports still A4.
+- **Status:** Planned (awaiting approval GQ-1).
+- **Decisions:** D-070.
+
+## Phase 17 — Customer photos and location
+- **Scope:** up to 3 labelled photos per customer, shrunk in the browser and stored in Firestore `customerPhotos` (D-071, D-072); replace/delete removes the old document, deleting/archiving rules for the customer; main photo as avatar; backup checkbox (D-073); customer pin via in-app Leaflet/OpenStreetMap map, GPS or pasted Google Maps link; Open in Google Maps / Directions; Customers → Map (D-074); Firestore rules (photo size limit, owner-only write); Mock adapter support; APK camera/location permissions; sample data; guide; tests (unit for shrink/parse, rules, E2E).
+- **Acceptance:** a 5 MB photo is saved at ≤ 700 KB; replace leaves one document; delete leaves none; avatar shows in lists; ID photo readable only when signed in; pin set by map, GPS and pasted link; Google Maps buttons open the right place; Map view shows pinned customers; works offline except map tiles.
+- **Status:** Planned (awaiting approval GQ-1).
+- **Decisions:** D-071 … D-074.

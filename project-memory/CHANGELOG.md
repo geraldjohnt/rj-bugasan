@@ -74,3 +74,6 @@
 - **Promised payment dates:** a partial payment that leaves a due installment unpaid asks for the promised date of the rest; promises are added (due dates unchanged), shown as their own calendar entries, in Collections → Promised, the sale schedule (Add promise) and the customer statement; kept / missed / replaced; a kept promise counts as paid on time; voiding the payment removes its promise (D-068, D-069).
 - Rules (expenses.itemId, sku counters, installments.promises), sample data, user guide, tests (unit 154, rules 51, new E2E `phase15` 12 steps).
 - **Release 0.11.0:** merged main, `npm run release` + `npm run verify:release` passed on `/dist`; PR created and merged to main. No APK (not asked).
+
+## 2026-11-30 — Planning Phases 16–17
+- Interview Round 14: receipt paper size, customer photos, customer location. Proposed D-070 … D-074; approval item GQ-1. Added Phases 16–17 (Planned). No code changed.

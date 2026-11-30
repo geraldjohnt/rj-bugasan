@@ -1,6 +1,6 @@
 # Project Status
 
-**Last updated:** 2026-11-28 (session 14: Phase 15 built, tested and released as 0.11.0; D-065 … D-069)
+**Last updated:** 2026-11-30 (session 15: Phases 16–17 planned, D-070 … D-074 proposed, awaiting GQ-1)
 **Overall status:** Design approved (D-017). Implementation started.
 **Current phase:** Phase 15 (per-item expense + credit price at receiving, "Credit price" rename, automatic SKU RJ-<CODE>-NNN, promised payment dates) — implemented, tested and **released as 0.11.0** (2026-11-28). Before: Phase 14 (restock expenses split by value and shown per unit, saved to Expenses as "Restock", received deliveries editable, New item on the restock form) — implemented, tested and **released as 0.10.0** (2026-11-28). Before: Phase 13 (restock batches oldest first + other charges on sales) — implemented, tested and released as 0.8.0 (2026-11-27). Previous: Phases 11 (Activity log, backup/restore, opening balances) and 12 (go-live & release prep) — implemented, tested, released as 0.6.0; all development phases built. Remaining: owner go-live steps (FIREBASE_SETUP "Phases 11–12 — go-live checklist").
 **Implementation status:** App shell, login/setup/lock/settings, design system, business calculation core and the Inventory module the Customers module, and Sales / Payments / Collections (new sale, sales list/detail, cancel, delivery, receipts, record/void payment, reschedule, Collections screen, customer statement, Settings → Sales, sample sales), Restocks/Suppliers/Expenses, Calendar, Dashboard and Reports exist and are tested. Phase 11 (Activity log, Backup/restore, Opening balances) and Phase 12 (user guide, deploy/verify scripts, go-live checklist) exist and are tested. Installment plans: 2–5 payments, default 2 (D-043).
@@ -63,7 +63,7 @@
 - Restock batches oldest first (D-050), batch ids and supplier codes (D-051), weighted price (D-052), old stock as first batch (D-055, supersedes D-053), batch/item price edits (D-056), other charges on sales (D-054). Tests: unit/service 132/132, rules 46/46, E2E 9 suites on `/build` (new `batches` suite 11 steps), offline smoke on `/build`.
 
 ## Not started
-- None (all phases built; Phase 12 "Verified" needs the owner's go-live steps).
+- Phase 16 (receipt paper size) and Phase 17 (customer photos and location) — planned, awaiting approval GQ-1.
 
 ## Blockers
 - None.
@@ -77,6 +77,7 @@
 - Keep the readable source (`/src`) committed; `/dist` is only the minified copy (user asked 2026-11-25; already the case).
 
 ## Immediate next actions
+-6. Owner: approve GQ-1 (D-070 … D-074). Then build Phase 16 (receipt paper size), then Phase 17 (customer photos + map pin). Phase 17 needs `firebase/firestore.rules` re-published.
 -5. ✅ Phase 15 released as 0.11.0. Owner re-publishes `firebase/firestore.rules` (FIREBASE_SETUP "Phase 15") and opens Items once online so existing items get SKUs.
 -4. ✅ Phase 14 released as 0.10.0. Owner: re-publish `firebase/firestore.rules` (`npm run deploy:rules`, FIREBASE_SETUP "Phase 14"), then receive one delivery with an expense. A 0.10.0 APK only if the owner asks.
 -3. ✅ 0.9.0 released (APKs in `dist/apk/`, Settings download link, D-059); GitHub Pages republishes `/dist` on merge.
