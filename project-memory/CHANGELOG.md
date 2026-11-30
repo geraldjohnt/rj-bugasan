@@ -85,3 +85,7 @@
 - **Map pin**: set on an in-app map (Leaflet + OpenStreetMap / satellite), with "Use my location" or a pasted Google Maps link; Open in Google Maps / Directions (no API key); Customers → Map (D-074).
 - Rules (`customerPhotos`, customer photos/main/location, restore), Android image picker / location permission / receipt paper, sample pins + photo, user guide, tests (unit 169, rules 55, new E2E `phase16` 9 and `phase17` 14 steps).
 - **Release 0.12.0:** merged main, `npm run release` + `npm run verify:release` passed on `/dist`; PR created and merged to main. No APK (not asked).
+
+## 2026-11-30 — Documents always white
+- Statements, sale receipts, payment receipts and report printouts (`.doc`) always have a white background with black text, also on screen in the dark theme (owner's report: the statement preview was black text on a dark background). The on-screen statement preview is framed like a sheet of paper.
+- **Release 0.12.1:** merged main, `npm run release` + `npm run verify:release` passed on `/dist`; PR created and merged to main. No APK (not asked).
