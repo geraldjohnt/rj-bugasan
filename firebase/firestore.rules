@@ -7,6 +7,9 @@ rules_version = '2';
  * activityLogs), Phase 5 (customers), Phases 6–7 (counters, sales, installments, payments), Phase 8 (suppliers, restocks,
  * expenses), Phase 9 (calendarEvents), Phase 11 (opening balances, backup restore) and Phase 13 (batches, supplier codes,
  * sale charges) and Phase 17 (customer photos and map pin).
+ * Phase 18 (D-075 … D-081): one admin (role 'owner') and members (role 'staff') with per-page permissions
+ * `users/{uid}.permissions.<page>.<view|add|edit|delete>`; every write checks `can(page, action)` (src/domain/permissions.js).
+ * Reads stay open to every active user (pages read each other's data, e.g. New sale reads items); hiding is in the app.
  * Every other path is denied until its phase adds rules.
  * Cross-document consistency (item quantity == sum of its movements) is enforced by client transactions (KI-003, D-016);
  * these rules enforce per-document shape and invariants.
@@ -20,6 +23,13 @@ service cloud.firestore {
     function bootstrapPath() { return /databases/$(database)/documents/settings/bootstrap; }
     function isActive() { return signedIn() && exists(userPath(request.auth.uid)) && get(userPath(request.auth.uid)).data.active == true; }
     function isOwner() { return isActive() && get(userPath(request.auth.uid)).data.role == 'owner'; }
+    // Phase 18: members (D-078). The admin may do everything; a member needs the page's action ticked.
+    function me() { return get(userPath(request.auth.uid)).data; }
+    function can(page, act) {
+      return isOwner()
+        || (isActive() && me().role == 'staff' && me().get('permissions', {}).get(page, {}).get(act, false) == true);
+    }
+    function keysChanged() { return request.resource.data.diff(resource.data).affectedKeys(); }
 
     // True only inside the one-time setup batch: no owner exists yet, and the same batch names this user as owner.
     function isBootstrapping() {
@@ -40,7 +50,7 @@ service cloud.firestore {
     }
     match /settings/{doc} {
       allow read: if isActive();
-      allow create, update: if isOwner() && doc != 'bootstrap';
+      allow create, update: if (isOwner() && doc != 'bootstrap') || (doc in ['general', 'sales'] && can('settings', 'edit'));
       allow delete: if false;
     }
 
@@ -52,10 +62,26 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['username', 'displayName', 'role', 'active', 'preferences', 'createdAt'])
         && request.resource.data.role == 'owner'
         && request.resource.data.active == true;
-      // Users may change only their own appearance preferences. Role/active changes come with staff accounts (DF-004).
+      // Phase 18 (D-075 … D-080): only the admin creates and changes members; nobody can become owner after setup.
+      allow create: if isOwner() && validStaff(request.resource.data);
+      allow update: if isOwner() && resource.data.role == 'staff' && validStaff(request.resource.data)
+        && request.resource.data.username == resource.data.username
+        && (resource.data.get('deleted', false) != true);                      // deleted members stay deleted
+      // Users may change only their own appearance preferences.
       allow update: if isActive() && request.auth.uid == uid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['preferences']);
       allow delete: if false;
+    }
+
+    function validStaff(d) {
+      return d.keys().hasOnly(['username', 'displayName', 'role', 'active', 'permissions', 'preferences', 'createdAt', 'supersededBy', 'deleted'])
+        && d.role == 'staff'
+        && d.username is string && d.username.matches('^[a-z0-9._-]{3,32}$')
+        && d.displayName is string && d.displayName.size() > 0 && d.displayName.size() <= 60
+        && d.active is bool
+        && d.permissions is map
+        && (!('supersededBy' in d) || d.supersededBy is string)
+        && (!('deleted' in d) || d.deleted is bool);
     }
 
     // ---- Usernames (pre-login lookup → recovery email; D-011, D-015) ------------------------------------
@@ -67,7 +93,23 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['email', 'uid'])
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.email == request.auth.token.email;
-      allow update, delete: if false;
+      // Phase 18: the admin points a member's username at the member's (new) login, or marks it deleted (reserved).
+      allow create: if isOwner() && name.matches('^[a-z0-9._-]{3,32}$')
+        && request.resource.data.keys().hasOnly(['email', 'uid'])
+        && request.resource.data.email is string && request.resource.data.uid is string
+        && getAfter(userPath(request.resource.data.uid)).data.role == 'staff'
+        && getAfter(userPath(request.resource.data.uid)).data.username == name;
+      allow update: if isOwner()
+        && resource.data.get('deleted', false) != true
+        && get(userPath(resource.data.uid)).data.role == 'staff'
+        && (
+          (request.resource.data.keys().hasOnly(['email', 'uid']) && request.resource.data.email is string
+            && getAfter(userPath(request.resource.data.uid)).data.role == 'staff'
+            && getAfter(userPath(request.resource.data.uid)).data.username == name)
+          || (request.resource.data.keys().hasOnly(['uid', 'deleted']) && request.resource.data.deleted == true
+            && request.resource.data.uid == resource.data.uid)
+        );
+      allow delete: if false;
     }
 
     // ---- Phase 4: inventory ---------------------------------------------------------------------------------
@@ -91,14 +133,29 @@ service cloud.firestore {
     }
     match /items/{id} {
       allow read: if isActive();
-      allow create: if isOwner() && validItem(request.resource.data);
-      allow update: if isOwner() && validItem(request.resource.data) && request.resource.data.unit == resource.data.unit;
+      allow create: if can('items', 'add') && validItem(request.resource.data);
+      allow update: if validItem(request.resource.data) && request.resource.data.unit == resource.data.unit && (
+        (can('items', 'edit') && request.resource.data.status == resource.data.status)
+        || (can('items', 'delete') && keysChanged().hasOnly(['status', 'updatedAt', 'updatedBy']))
+        // Phase 18: stock side of sales, cancellations and deliveries (KI-041: amounts are kept by the app).
+        || ((can('sales', 'add') || can('sales', 'delete') || can('restocks', 'edit'))
+            && keysChanged().hasOnly(['qtyH', 'batches', 'costC', 'priceC', 'installmentPriceC', 'sku', 'updatedAt', 'updatedBy']))
+        // Automatic first batches (D-055) and SKUs (D-067) are filled in by whoever opens the list.
+        || (isActive() && keysChanged().hasOnly(['batches', 'sku', 'updatedAt', 'updatedBy']))
+      );
       allow delete: if false;                // BR-018: items are archived, never deleted
     }
 
+    function movementAllowed(t) {
+      return (t == 'SALE' && can('sales', 'add'))
+        || (t == 'SALE_CANCEL' && can('sales', 'delete'))
+        || (t == 'RESTOCK_RECEIPT' && can('restocks', 'edit'))
+        || (t == 'OPENING' && can('items', 'add'))
+        || (t in ['ADJUSTMENT', 'COUNT_ADJUSTMENT', 'SACK_OPEN_OUT', 'SACK_OPEN_IN'] && can('items', 'edit'));
+    }
     match /inventoryMovements/{id} {
       allow read: if isActive();
-      allow create: if isOwner()
+      allow create: if movementAllowed(request.resource.data.type)
         && request.resource.data.type in ['OPENING', 'SALE', 'SALE_CANCEL', 'RESTOCK_RECEIPT', 'ADJUSTMENT', 'COUNT_ADJUSTMENT', 'SACK_OPEN_OUT', 'SACK_OPEN_IN']
         && request.resource.data.itemId is string
         && request.resource.data.unit in ['SACK', 'KG']
@@ -114,10 +171,10 @@ service cloud.firestore {
 
     match /stockCounts/{id} {
       allow read: if isActive();
-      allow create: if isOwner() && request.resource.data.status == 'DRAFT' && request.resource.data.lines is list;
-      allow update: if isOwner() && resource.data.status == 'DRAFT'
+      allow create: if can('items', 'edit') && request.resource.data.status == 'DRAFT' && request.resource.data.lines is list;
+      allow update: if can('items', 'edit') && resource.data.status == 'DRAFT'
         && request.resource.data.status in ['DRAFT', 'FINALIZED'] && request.resource.data.lines is list;
-      allow delete: if isOwner() && resource.data.status == 'DRAFT';   // finalized counts are read-only (BR-017)
+      allow delete: if can('items', 'edit') && resource.data.status == 'DRAFT';   // finalized counts are read-only (BR-017)
     }
 
     // ---- Phase 5: customers ----------------------------------------------------------------------------------
@@ -155,13 +212,21 @@ service cloud.firestore {
             && d.location.lng is number && d.location.lng >= -180 && d.location.lng <= 180
             && d.location.note is string && d.location.note.size() <= 200));
     }
+    function customerUpdateAllowed() {
+      return (can('customers', 'edit') && request.resource.data.status == resource.data.status)
+        || (can('customers', 'delete') && keysChanged().hasOnly(['status', 'photos', 'mainPhoto', 'updatedAt', 'updatedBy']))
+        // balances and reliability kept by sales, payments and opening balances (BR-023)
+        || ((can('sales', 'add') || can('sales', 'delete') || can('payments', 'add') || can('payments', 'delete')
+             || can('openingBalances', 'add') || can('openingBalances', 'delete'))
+            && keysChanged().hasOnly(['outstandingC', 'totalPurchasesC', 'lastSaleDate', 'paidInstallments', 'paidOnTime', 'updatedAt', 'updatedBy']));
+    }
     match /customers/{id} {
       allow read: if isActive();
       // The built-in Walk-in customer (BR-020) is created once with a fixed identity and can never be archived.
-      allow create: if isOwner() && validCustomer(request.resource.data)
+      allow create: if (can('customers', 'add') || (id == 'WALK_IN' && isActive())) && validCustomer(request.resource.data)
         && (id == 'WALK_IN') == (request.resource.data.get('system', false) == true)
         && (id != 'WALK_IN' || (request.resource.data.name == 'Walk-in' && request.resource.data.status == 'ACTIVE'));
-      allow update: if isOwner() && validCustomer(request.resource.data)
+      allow update: if customerUpdateAllowed() && validCustomer(request.resource.data)
         && request.resource.data.get('system', false) == resource.data.get('system', false)
         && (id != 'WALK_IN' || request.resource.data.diff(resource.data).affectedKeys()
               .hasOnly(['outstandingC', 'totalPurchasesC', 'lastSaleDate', 'paidInstallments', 'paidOnTime', 'updatedAt', 'updatedBy']))
@@ -182,11 +247,19 @@ service cloud.firestore {
     // (codes for many old suppliers, first batches for many old items), never backwards.
     // Phase 15 (D-067): sku-<CODE> (automatic SKUs) may also jump (back-fill, numbers already typed by hand).
     function isBatchCounter(name) { return name == 'supplier' || name.matches('^batch-(SUP[0-9]{3,}|OLD)$') || name.matches('^sku-[A-Z]{3}$'); }
+    function counterAllowed(name) {
+      return isOwner()
+        || (name.matches('^sale-[0-9]{4}$') && can('sales', 'add'))
+        || (name.matches('^payment-[0-9]{4}$') && (can('payments', 'add') || can('sales', 'add')))
+        || (name.matches('^restock-[0-9]{4}$') && can('restocks', 'add'))
+        || (name.matches('^ob-[0-9]{4}$') && can('openingBalances', 'add'))
+        || (isBatchCounter(name) && isActive());
+    }
     match /counters/{name} {
       allow read: if isActive();
-      allow create: if isOwner() && (name.matches('^(sale|payment|restock|ob)-[0-9]{4}$') || isBatchCounter(name))
+      allow create: if counterAllowed(name) && (name.matches('^(sale|payment|restock|ob)-[0-9]{4}$') || isBatchCounter(name))
         && request.resource.data.keys().hasOnly(['next']) && request.resource.data.next is int && request.resource.data.next >= 2;
-      allow update: if isOwner() && request.resource.data.keys().hasOnly(['next']) && request.resource.data.next is int
+      allow update: if counterAllowed(name) && request.resource.data.keys().hasOnly(['next']) && request.resource.data.next is int
         && (request.resource.data.next == resource.data.next + 1 || (isBatchCounter(name) && request.resource.data.next > resource.data.next));
       allow delete: if false;
     }
@@ -198,10 +271,20 @@ service cloud.firestore {
         && (!('charges' in d) || (d.charges is list && d.charges.size() <= 10))
         && d.discountC <= d.subtotalC && d.totalC == d.subtotalC - d.discountC + d.get('chargesC', 0);
     }
+    // Phase 18: cancelling needs Delete (Opening balances for OB entries); delivery/notes need Sales Edit;
+    // payment fields need Collections & payments Add or Delete (void).
+    function saleUpdateAllowed() {
+      let cancelling = request.resource.data.status == 'CANCELLED';
+      return isOwner() || (
+        (!cancelling || (resource.data.get('kind', 'SALE') == 'OPENING_BALANCE' ? can('openingBalances', 'delete') : can('sales', 'delete')))
+        && (cancelling || !keysChanged().hasAny(['fulfillment', 'deliveryDate', 'notes']) || can('sales', 'edit'))
+        && (cancelling || !keysChanged().hasAny(['paidC', 'balanceC', 'paymentStatus', 'paymentIds']) || can('payments', 'add') || can('payments', 'delete'))
+      );
+    }
     match /sales/{id} {
       allow read: if isActive();
       // Phase 11 (BR-081, D-045): opening balances carried over from Excel — no lines, nothing paid, no revenue.
-      allow create: if isOwner()
+      allow create: if can('openingBalances', 'add')
         && request.resource.data.saleNo == id
         && id.matches('^OB-[0-9]{4}-[0-9]{5}$')
         && request.resource.data.kind == 'OPENING_BALANCE'
@@ -216,7 +299,7 @@ service cloud.firestore {
         && request.resource.data.installmentCount is int && request.resource.data.installmentCount >= 1 && request.resource.data.installmentCount <= 5
         && request.resource.data.description is string && request.resource.data.description.size() > 0
         && request.resource.data.createdBy == request.auth.uid;
-      allow create: if isOwner()
+      allow create: if can('sales', 'add')
         && request.resource.data.saleNo == id
         && id.matches('^[A-Z0-9]{1,6}-?[0-9]{4}-[0-9]{5}$')
         && request.resource.data.kind == 'SALE'
@@ -233,7 +316,7 @@ service cloud.firestore {
         && request.resource.data.fulfillment in ['PENDING', 'DELIVERED', 'PICKED_UP']
         && request.resource.data.createdBy == request.auth.uid;
       // BR-035: saved sales are locked; only payments, delivery, notes and cancellation change them. Cancelled = final.
-      allow update: if isOwner() && resource.data.status == 'ACTIVE'
+      allow update: if saleUpdateAllowed() && resource.data.status == 'ACTIVE'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['paidC', 'balanceC', 'paymentStatus', 'paymentIds',
              'fulfillment', 'deliveryDate', 'notes', 'status', 'cancel', 'updatedAt', 'updatedBy'])
         && nonNegInt(request.resource.data.paidC) && nonNegInt(request.resource.data.balanceC)
@@ -248,7 +331,7 @@ service cloud.firestore {
         );
       // Phase 14 (D-063): editing a delivery's cost rewrites the batch cost recorded on sale lines (profit only;
       // prices, quantities and totals stay). Line contents are checked by the app (KI-003).
-      allow update: if isOwner() && resource.data.status == 'ACTIVE'
+      allow update: if can('restocks', 'edit') && resource.data.status == 'ACTIVE'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lines', 'costC', 'updatedAt', 'updatedBy'])
         && request.resource.data.lines is list && request.resource.data.lines.size() == resource.data.lines.size()
         && nonNegInt(request.resource.data.costC);
@@ -263,7 +346,7 @@ service cloud.firestore {
     }
     match /installments/{id} {
       allow read: if isActive();
-      allow create: if isOwner()
+      allow create: if (can('sales', 'add') || can('openingBalances', 'add'))
         && request.resource.data.saleId is string
         && id == request.resource.data.saleId + '-' + string(request.resource.data.no)
         && request.resource.data.kind in ['INSTALLMENT', 'OPEN_BALANCE']
@@ -274,7 +357,9 @@ service cloud.firestore {
         && request.resource.data.revisions is list && request.resource.data.revisions.size() == 0;
       // Payments, voids, reschedules (BR-045: revisions only grow) and cancellation. Cancelled rows are final.
       // Phase 15 (D-068): promised dates (a list; voiding a payment removes the promises it made).
-      allow update: if isOwner() && resource.data.status != 'CANCELLED'
+      allow update: if (can('payments', 'add') || can('payments', 'edit') || can('payments', 'delete') || can('sales', 'edit')
+            || can('sales', 'delete') || can('openingBalances', 'delete'))
+        && resource.data.status != 'CANCELLED'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['amountC', 'dueDate', 'paidC', 'status', 'paidDate', 'revisions', 'promises', 'updatedAt', 'updatedBy'])
         && (!('promises' in request.resource.data) || (request.resource.data.promises is list && request.resource.data.promises.size() <= 30))
         && request.resource.data.amountC is int && request.resource.data.amountC > 0
@@ -288,7 +373,7 @@ service cloud.firestore {
     // BR-052: payments are never edited or deleted; the only change is ACTIVE → VOIDED with a reason.
     match /payments/{id} {
       allow read: if isActive();
-      allow create: if isOwner()
+      allow create: if (can('payments', 'add') || can('sales', 'add'))
         && id.matches('^PAY-[0-9]{4}-[0-9]{5}$')
         && request.resource.data.saleId is string && request.resource.data.customerId is string
         && isDate(request.resource.data.date)
@@ -297,7 +382,7 @@ service cloud.firestore {
         && request.resource.data.allocations is list
         && request.resource.data.status == 'ACTIVE' && request.resource.data.void == null
         && request.resource.data.createdBy == request.auth.uid;
-      allow update: if isOwner() && resource.data.status == 'ACTIVE'
+      allow update: if (can('payments', 'delete') || can('sales', 'delete') || can('openingBalances', 'delete')) && resource.data.status == 'ACTIVE'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'void'])
         && request.resource.data.status == 'VOIDED'
         && request.resource.data.void.reason is string && request.resource.data.void.reason.size() > 0;
@@ -314,8 +399,12 @@ service cloud.firestore {
     }
     match /suppliers/{id} {
       allow read: if isActive();
-      allow create: if isOwner() && validSupplier(request.resource.data);
-      allow update: if isOwner() && validSupplier(request.resource.data);
+      allow create: if can('suppliers', 'add') && validSupplier(request.resource.data);
+      allow update: if validSupplier(request.resource.data) && (
+        (can('suppliers', 'edit') && request.resource.data.status == resource.data.status)
+        || (can('suppliers', 'delete') && keysChanged().hasOnly(['status', 'updatedAt', 'updatedBy']))
+        || (isActive() && keysChanged().hasOnly(['code']) && !('code' in resource.data))   // automatic supplier codes (D-051)
+      );
       allow delete: if false;                // suppliers keep their restock history
     }
 
@@ -330,11 +419,12 @@ service cloud.firestore {
     }
     match /restocks/{id} {
       allow read: if isActive();
-      allow create: if isOwner() && validRestock(request.resource.data)
+      allow create: if can('restocks', 'add') && validRestock(request.resource.data)
         && id.matches('^RS-[0-9]{4}-[0-9]{5}$') && request.resource.data.restockNo == id
         && request.resource.data.status == 'ORDERED' && request.resource.data.receipts.size() == 0
         && request.resource.data.createdBy == request.auth.uid;
-      allow update: if isOwner() && validRestock(request.resource.data)
+      allow update: if (request.resource.data.status == 'CANCELLED' ? can('restocks', 'delete') : can('restocks', 'edit'))
+        && validRestock(request.resource.data)
         && resource.data.status in ['ORDERED', 'PARTIALLY_RECEIVED']               // received and cancelled orders are final
         && request.resource.data.restockNo == resource.data.restockNo
         && request.resource.data.receipts.size() >= resource.data.receipts.size()
@@ -344,7 +434,7 @@ service cloud.firestore {
                 && request.resource.data.cancel.reason is string && request.resource.data.cancel.reason.size() > 0))
         && (request.resource.data.status != 'ORDERED' || request.resource.data.receipts.size() == 0);
       // Phase 14 (D-063): a fully received order stays editable for its deliveries' cost, price and expenses only.
-      allow update: if isOwner() && validRestock(request.resource.data)
+      allow update: if can('restocks', 'edit') && validRestock(request.resource.data)
         && resource.data.status == 'RECEIVED' && request.resource.data.status == 'RECEIVED'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['receipts', 'updatedAt', 'updatedBy'])
         && request.resource.data.receipts.size() == resource.data.receipts.size();
@@ -356,7 +446,7 @@ service cloud.firestore {
     // their amount and name (note) may be updated in place while ACTIVE.
     match /expenses/{id} {
       allow read: if isActive();
-      allow create: if isOwner()
+      allow create: if (request.resource.data.category == 'Restock' ? can('restocks', 'edit') : can('expenses', 'add'))
         && request.resource.data.keys().hasOnly(['date', 'category', 'amountC', 'note', 'status', 'void', 'restockId', 'batchId', 'itemId', 'createdAt', 'createdBy', 'updatedAt', 'updatedBy'])
         && isDate(request.resource.data.date)
         && (
@@ -373,11 +463,11 @@ service cloud.firestore {
         && optString(request.resource.data.note)
         && request.resource.data.status == 'ACTIVE' && request.resource.data.void == null
         && request.resource.data.createdBy == request.auth.uid;
-      allow update: if isOwner() && resource.data.status == 'ACTIVE'
+      allow update: if (resource.data.category == 'Restock' ? can('restocks', 'edit') : can('expenses', 'delete')) && resource.data.status == 'ACTIVE'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'void', 'updatedAt', 'updatedBy'])
         && request.resource.data.status == 'VOIDED'
         && request.resource.data.void.reason is string && request.resource.data.void.reason.size() > 0;
-      allow update: if isOwner() && resource.data.status == 'ACTIVE' && resource.data.category == 'Restock'
+      allow update: if can('restocks', 'edit') && resource.data.status == 'ACTIVE' && resource.data.category == 'Restock'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['amountC', 'note', 'updatedAt', 'updatedBy'])
         && request.resource.data.amountC is int && request.resource.data.amountC > 0
         && request.resource.data.note is string && request.resource.data.note.size() > 0 && request.resource.data.note.size() <= 60;
@@ -394,8 +484,9 @@ service cloud.firestore {
     }
     match /calendarEvents/{id} {
       allow read: if isActive();
-      allow create, update: if isOwner() && validEvent(request.resource.data);
-      allow delete: if isOwner();
+      allow create: if can('calendar', 'add') && validEvent(request.resource.data);
+      allow update: if can('calendar', 'edit') && validEvent(request.resource.data);
+      allow delete: if can('calendar', 'delete');
     }
 
     // ---- Activity log (BR-093): append-only ---------------------------------------------------------------
@@ -412,12 +503,12 @@ service cloud.firestore {
     }
     match /customerPhotos/{id} {
       allow read: if isActive();
-      allow create, update: if isOwner() && validCustomerPhoto(id, request.resource.data);
-      allow delete: if isOwner();
+      allow create, update: if can('customers', 'edit') && validCustomerPhoto(id, request.resource.data);
+      allow delete: if can('customers', 'edit') || can('customers', 'delete');
     }
 
     match /activityLogs/{id} {
-      allow read: if isOwner();
+      allow read: if can('activity', 'view');
       allow create: if isActive() && request.resource.data.by == request.auth.uid
         && request.resource.data.action is string && request.resource.data.summary is string;
       allow update, delete: if false;

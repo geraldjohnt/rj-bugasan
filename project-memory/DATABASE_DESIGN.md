@@ -106,8 +106,8 @@ Restore makes the database equal to the file (writes every document, deletes doc
 - `receiveRestock` reads the supplier (code, or assigns one from `counters/supplier`) and `counters/batch-<code>`, writes one batch id for the delivery.
 - Rules: items may carry `batches` (list ≤ 150); suppliers may carry `code` (`^SUP[0-9]{3,}$`); counters `supplier` and `batch-(SUPnnn|OLD)` may advance by more than one (never backwards); sales money rule is `totalC == subtotalC − discountC + chargesC` (chargesC defaults to 0), `charges` list ≤ 10. Tests: `tests/rules/batches.rules.test.js`.
 
-## Phase 18 plan (2026-11-30, awaiting HQ-1) — members and permissions
-- `can(page, action)` = `isOwner() || (isActive() && role == 'staff' && permissions[page][action] == true)`; read rules use `view`. One `get(users/uid)` per request (cached), so the get-limit is not affected.
+## Phase 18 (2026-11-30, built) — members and permissions
+- `can(page, action)` = `isOwner() || (isActive() && role == 'staff' && permissions[page][action] == true)`; reads stay `isActive()` for business data (D-082); activity log read needs `activity.view`. One `get(users/uid)` per request (cached), so the get-limit is not affected.
 - Every current `isOwner()` write branch becomes `can(<page>, <action>)` per D-078; side writes of a transaction (item stock/batches, movements, counters, installments) are allowed to the pages whose actions cause them.
 - `users/{uid}`: owner may create/update `role == 'staff'` docs (keys: username, displayName, role, active, permissions, supersededBy, deleted, preferences, createdAt); a member may still change only their own `preferences`; no write may set `role == 'owner'` after bootstrap.
 - `usernames/{u}`: owner may create/update for staff (`{ email, uid, deleted? }`); `get` stays public for sign-in.

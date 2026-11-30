@@ -3,14 +3,15 @@
  * No page renders until Firebase Auth has reported the session state; unauthenticated users only see public pages.
  */
 import { useLocation, navigate, matchPath } from './router.jsx';
-import { activeNavItem } from './routes.js';
+import { activeNavItem, ALL_NAV_ITEMS } from './routes.js';
+import { canOpenPath, firstAllowedPath } from '../domain/permissions.js';
 import { PrefsProvider, usePrefs } from './prefs.jsx';
 import { Shell } from './Shell.jsx';
 import { AuthProvider, useAuth } from '../auth/AuthContext.jsx';
 import { LoginPage, SetupPage, LockScreen } from '../auth/AuthPages.jsx';
 import { ToastProvider } from '../components/Toast.jsx';
 import { Spinner } from '../components/Feedback.jsx';
-import { PlannedPage, NotFoundPage } from '../features/placeholder/PlannedPage.jsx';
+import { PlannedPage, NotFoundPage, NoAccessPage } from '../features/placeholder/PlannedPage.jsx';
 import { SettingsPage } from '../features/settings/SettingsPage.jsx';
 import { SystemCheckPage } from '../features/system/SystemCheckPage.jsx';
 import { UiReferencePage } from '../features/dev/UiReferencePage.jsx';
@@ -76,6 +77,12 @@ function Routes({ adapter, general, setGeneral }) {
   // Signed in
   if (PUBLIC.includes(path)) return <Redirect to={query.next || '/'} />;
   if (auth.locked) return <LockScreen />;
+
+  // Phase 18 (D-078): pages a member may not open. The start page sends them to the first page they may open.
+  if (!canOpenPath(auth.user, path)) {
+    if (path === '/') return <Redirect to={firstAllowedPath(auth.user, ALL_NAV_ITEMS.map((i) => i.path))} />;
+    return <Shell path={path} demo={adapter.kind === 'mock'} businessName={general.businessName}><NoAccessPage /></Shell>;
+  }
 
   let page;
   const settings = matchPath('/settings', path) ? {} : matchPath('/settings/:tab', path);

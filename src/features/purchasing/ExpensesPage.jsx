@@ -5,7 +5,7 @@ import { Dialog } from '../../components/Dialog.jsx';
 import { TextField, SelectField, TextAreaField } from '../../components/Field.jsx';
 import { useToast } from '../../components/Toast.jsx';
 import { useOnline } from '../../app/useOnline.js';
-import { useAuth } from '../../auth/AuthContext.jsx';
+import { useAuth, usePerm } from '../../auth/AuthContext.jsx';
 import { useQuery, actorOf, errorMessage } from '../../data/useData.js';
 import { createExpense, voidExpense } from '../../data/purchasingService.js';
 import { formatMoney } from '../../domain/money.js';
@@ -53,6 +53,7 @@ function ExpenseDialog({ open, onClose, adapter }) {
 }
 
 export function ExpensesPage({ adapter }) {
+  const perm = usePerm();
   const month = monthBounds(today());
   const [from, setFrom] = React.useState(month.from);
   const [to, setTo] = React.useState(month.to);
@@ -79,12 +80,12 @@ export function ExpensesPage({ adapter }) {
       ? <><Link to={`/restocks/${e.restockId}`}>Restock {e.restockId}</Link> · {e.note}<span className="cell-sub">Delivery {e.batchId}</span></>
       : (e.note || <span className="muted">—</span>)}{e.void && <span className="cell-sub">Voided: {e.void.reason}</span>}</> },
     { key: 'amount', header: 'Amount', align: 'right', render: (e) => <span className={e.status === 'VOIDED' ? 'strike' : ''}>{formatMoney(e.amountC)}</span> },
-    { key: 'actions', header: '', align: 'right', render: (e) => (isRestockExpense(e) ? null : e.status === 'ACTIVE' ? <IconButton size="sm" icon="cancel" label={`Void expense of ${formatDate(e.date)}`} onClick={() => setVoiding(e)} disabled={!online} /> : null) },
+    { key: 'actions', header: '', align: 'right', render: (e) => (isRestockExpense(e) || !perm.can('expenses', 'delete') ? null : e.status === 'ACTIVE' ? <IconButton size="sm" icon="cancel" label={`Void expense of ${formatDate(e.date)}`} onClick={() => setVoiding(e)} disabled={!online} /> : null) },
   ];
   return (
     <div className="page stack">
       <PageHeader title="Expenses" description="Store costs such as rent, wages and fuel. They are subtracted from gross profit to give net profit. Restock expenses are added when receiving goods and are changed on the restock."
-        actions={<Button variant="primary" icon="plus" onClick={() => setAdding(true)} disabled={!online}>Add expense</Button>} />
+        actions={perm.can('expenses', 'add') && <Button variant="primary" icon="plus" onClick={() => setAdding(true)} disabled={!online}>Add expense</Button>} />
       {error && <Banner tone="danger">{errorMessage(error)}</Banner>}
       <div className="stat-strip">
         <div className="stat"><div className="stat-label">Expenses in period</div><div className="stat-value">{rows ? formatMoney(totalC) : '—'}</div><div className="stat-sub">{active.length} entr{active.length === 1 ? 'y' : 'ies'} shown</div></div>
@@ -105,7 +106,7 @@ export function ExpensesPage({ adapter }) {
             footer={active.length ? ['Total', '', '', formatMoney(totalC), ''] : null}
             empty={all.length
               ? <EmptyState icon="search" title="No matching expenses">Change the filters.</EmptyState>
-              : <EmptyState icon="expenses" title="No expenses in this period" action={<div className="button-row"><Button variant="primary" icon="plus" onClick={() => setAdding(true)} disabled={!online}>Add expense</Button></div>}>
+              : <EmptyState icon="expenses" title="No expenses in this period" action={perm.can('expenses', 'add') ? <div className="button-row"><Button variant="primary" icon="plus" onClick={() => setAdding(true)} disabled={!online}>Add expense</Button></div> : null}>
                   Change the dates, or record rent, wages, fuel and other costs.</EmptyState>} />
         )}
       </Panel>

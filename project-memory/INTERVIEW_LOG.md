@@ -230,3 +230,5 @@ Finding shown to the user before asking: on the free Firebase (Spark) plan a bro
 | R15-Q2 | Permission detail per page | **View / Add / Edit / Delete** checkboxes per page; no View = page hidden | D-078 |
 | R15-Q3 | Cost prices and profit for members | **Separate "See costs & profit" permission**, off by default | D-079 |
 | R15-Q4 | What "Delete user" does | **Remove + keep history**: login stops, member leaves the list, past records keep their name, username stays reserved | D-080 |
+| R15-Q5 | Approve the design (HQ-1)? | "I approve this design." | D-075 … D-081 |
+| R15-Q6 | Is the live admin username `rjbugasan` (HQ-2)? | "Yes, the username is already rjbugasan." | A-010 confirmed |

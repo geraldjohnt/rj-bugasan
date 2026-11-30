@@ -20,6 +20,7 @@ import { currentPromises } from '../../domain/promises.js';
 import { remainingOf } from '../../domain/allocation.js';
 import { RecordPaymentDialog } from './PaymentDialogs.jsx';
 import { useBusiness } from './Print.jsx';
+import { usePerm } from '../../auth/AuthContext.jsx';
 
 const ORDER = [BUCKETS.OVERDUE, BUCKETS.TODAY, BUCKETS.WEEK, BUCKETS.UPCOMING, BUCKETS.NO_DATE];
 const PROMISED = 'PROMISED';
@@ -41,6 +42,7 @@ export async function copyText(text) {
 }
 
 export function CollectionsPage({ adapter, tab }) {
+  const perm = usePerm();
   const toast = useToast();
   const online = useOnline();
   const business = useBusiness(adapter);
@@ -92,7 +94,7 @@ export function CollectionsPage({ adapter, tab }) {
     { key: 'actions', header: '', align: 'right', render: (r) => (
       <span className="row-actions">
         <IconButton size="sm" icon="copy" label={`Copy reminder for ${r.customerName}`} onClick={() => copyReminder(r)} />
-        <Button size="sm" icon="payment" onClick={() => setPaying(r.saleId)} disabled={!online}>Record payment</Button>
+        {perm.can('payments', 'add') && <Button size="sm" icon="payment" onClick={() => setPaying(r.saleId)} disabled={!online}>Record payment</Button>}
       </span>) },
   ];
   const g = groups[current];

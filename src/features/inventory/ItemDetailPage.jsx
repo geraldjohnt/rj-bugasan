@@ -5,7 +5,7 @@ import { Icon } from '../../components/Icon.jsx';
 import { useToast } from '../../components/Toast.jsx';
 import { Link } from '../../app/router.jsx';
 import { useOnline } from '../../app/useOnline.js';
-import { useAuth } from '../../auth/AuthContext.jsx';
+import { useAuth, usePerm } from '../../auth/AuthContext.jsx';
 import { useDoc, useQuery, actorOf, errorMessage } from '../../data/useData.js';
 import { setItemStatus } from '../../data/inventoryService.js';
 import { formatQty, UNITS } from '../../domain/quantity.js';
@@ -19,6 +19,7 @@ import { displayPrice, batchesOf, uncoveredH, BATCH_SOURCE_LABELS } from '../../
 import { formatDate } from '../../domain/dates.js';
 
 export function ItemDetailPage({ adapter, id }) {
+  const perm = usePerm();
   const auth = useAuth();
   const toast = useToast();
   const online = useOnline();
@@ -53,10 +54,10 @@ export function ItemDetailPage({ adapter, id }) {
           title={<span className="page-title-row">{item.name} <StockBadge item={item} /></span>}
           description={[item.unit === UNITS.SACK ? `Sack of ${item.sackWeightKg} kg` : 'Sold per kg', item.variety, item.category].filter(Boolean).join(' · ')}
           actions={<div className="button-row">
-            {active && <Button icon="adjust" onClick={() => setDialog('adjust')} disabled={!online}>Adjust stock</Button>}
-            {(canOpen || canOpenFromKg) && <Button icon="openSack" onClick={() => setDialog('open')} disabled={!online}>Open sack</Button>}
-            <Button icon="edit" onClick={() => setDialog('edit')} disabled={!online}>Edit</Button>
-            <Button icon={active ? 'archive' : 'restore'} onClick={() => setDialog('archive')} disabled={!online}>{active ? 'Archive' : 'Restore'}</Button>
+            {active && perm.can('items', 'edit') && <Button icon="adjust" onClick={() => setDialog('adjust')} disabled={!online}>Adjust stock</Button>}
+            {(canOpen || canOpenFromKg) && perm.can('items', 'edit') && <Button icon="openSack" onClick={() => setDialog('open')} disabled={!online}>Open sack</Button>}
+            {perm.can('items', 'edit') && <Button icon="edit" onClick={() => setDialog('edit')} disabled={!online}>Edit</Button>}
+            {perm.can('items', 'delete') && <Button icon={active ? 'archive' : 'restore'} onClick={() => setDialog('archive')} disabled={!online}>{active ? 'Archive' : 'Restore'}</Button>}
           </div>} />
       </div>
       {!active && <Banner tone="info">This item is archived. It cannot be sold or restocked, and its history is kept.</Banner>}
@@ -65,8 +66,8 @@ export function ItemDetailPage({ adapter, id }) {
         <div className="stat"><div className="stat-label">Cash price</div><div className="stat-value">{formatMoney(displayPrice(item).priceC)}</div>
           {displayPrice(item).nextPriceC !== null && <div className="muted small">next batch {formatMoney(displayPrice(item).nextPriceC)}</div>}</div>
         <div className="stat"><div className="stat-label">Credit price</div><div className="stat-value">{formatMoney(installmentPriceOf(item))}</div></div>
-        <div className="stat"><div className="stat-label">Default cost</div><div className="stat-value">{formatMoney(item.costC)}</div></div>
-        <div className="stat"><div className="stat-label">Stock value</div><div className="stat-value">{formatMoney(stockValueC(item))}</div></div>
+        {perm.seeCosts && <div className="stat"><div className="stat-label">Default cost</div><div className="stat-value">{formatMoney(item.costC)}</div></div>}
+        {perm.seeCosts && <div className="stat"><div className="stat-label">Stock value</div><div className="stat-value">{formatMoney(stockValueC(item))}</div></div>}
       </div>
       <Panel title="Details">
         <dl className="detail-list">
@@ -75,21 +76,21 @@ export function ItemDetailPage({ adapter, id }) {
             <dd>{linked ? <Link to={`/items/${linked.id}`}>{linked.name}</Link> : 'Not linked'}</dd></div>
           <div><dt>SKU</dt><dd className="sku">{item.sku || "—"}</dd></div>
           <div><dt>Default cash price (new batches)</dt><dd>{formatMoney(item.priceC)}</dd></div>
-          <div><dt>Margin per {item.unit === UNITS.SACK ? 'sack' : 'kg'} (defaults)</dt>
-            <dd>{formatMoney(item.priceC - item.costC)} {item.priceC < item.costC && <Badge tone="danger">Below cost</Badge>}</dd></div>
+          {perm.seeCosts && <div><dt>Margin per {item.unit === UNITS.SACK ? 'sack' : 'kg'} (defaults)</dt>
+            <dd>{formatMoney(item.priceC - item.costC)} {item.priceC < item.costC && <Badge tone="danger">Below cost</Badge>}</dd></div>}
           {item.description && <div className="span-2"><dt>Description</dt><dd>{item.description}</dd></div>}
         </dl>
       </Panel>
       <Panel title="Batches" flush>
-        <p className="panel-body muted small">Oldest batch is sold first. Each restock delivery is a batch with its own cost and cash price.</p>
+        <p className="panel-body muted small">Oldest batch is sold first. Each restock delivery is a batch with its own {perm.seeCosts ? 'cost and ' : ''}cash price.</p>
         <DataTable caption="Batches" rowKey="id" rows={batchesOf(item)} columns={[
           { key: 'id', header: 'Batch', className: 'key-col', render: (b) => <><strong>{b.id}</strong><span className="cell-sub">{BATCH_SOURCE_LABELS[b.source] || ''}{b.supplierName ? ` · ${b.supplierName}` : ''}{b.restockId ? <> · <Link to={`/restocks/${b.restockId}`}>{b.restockId}</Link></> : null}</span></> },
           { key: 'date', header: 'Date', render: (b) => formatDate(b.date) },
           { key: 'qty', header: 'In stock', align: 'right', render: (b) => formatQty(b.qtyH, item.unit) },
           { key: 'recv', header: 'Received', align: 'right', render: (b) => formatQty(b.receivedQtyH ?? b.qtyH, item.unit) },
-          { key: 'cost', header: 'Cost', align: 'right', render: (b) => formatMoney(b.unitCostC) },
+          ...(perm.seeCosts ? [{ key: 'cost', header: 'Cost', align: 'right', render: (b) => formatMoney(b.unitCostC) }] : []),
           { key: 'price', header: 'Cash price', align: 'right', render: (b) => formatMoney(b.priceC) },
-          { key: 'act', header: '', align: 'right', render: (b) => <Button size="sm" icon="edit" onClick={() => setBatch(b)} disabled={!online}>Edit</Button> },
+          { key: 'act', header: '', align: 'right', render: (b) => (perm.can('items', 'edit') ? <Button size="sm" icon="edit" onClick={() => setBatch(b)} disabled={!online}>Edit</Button> : null) },
         ]} empty={<EmptyState icon="items" title="No batches in stock">Received restocks become batches here.</EmptyState>} />
         {uncoveredH(item) > 0 && <div className="panel-body"><Banner tone="info">{formatQty(uncoveredH(item), item.unit)} is not in a batch yet; it is added to the first batch automatically.</Banner></div>}
       </Panel>

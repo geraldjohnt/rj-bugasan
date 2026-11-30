@@ -11,15 +11,15 @@ All main docs carry `createdAt, createdBy, updatedAt, updatedBy` (not repeated b
 | displayName | string | |
 | role | `owner` \| `staff` | one owner = admin (D-075); members are `staff` |
 | active | bool | rules deny inactive users |
-| permissions | map | *(Phase 18, planned)* staff only: `{ <page>: { view, add, edit, delete } , seeCosts }` (D-078, D-079) |
-| supersededBy | string | *(Phase 18, planned)* uid of the login that replaced this one after Set password (D-077) |
-| deleted | bool | *(Phase 18, planned)* member deleted (D-080) |
+| permissions | map | *(Phase 18)* staff only: `{ <page>: { view, add, edit, delete } , seeCosts }` (D-078, D-079) |
+| supersededBy | string | *(Phase 18)* uid of the login that replaced this one after Set password (D-077) |
+| deleted | bool | *(Phase 18)* member deleted (D-080) |
 | preferences | map | theme, palette, density, sidebarCollapsed |
 
 ## usernames/{username}
 | email | string | recovery + sign-in email (members: app-made sign-in email, D-076) |
 | uid | string | current login of that username |
-| deleted | bool | *(Phase 18, planned)* username reserved, sign-in refused (D-080) |
+| deleted | bool | *(Phase 18)* username reserved, sign-in refused (D-080) |
 
 ## settings/general · sales · appearance · backup
 general: businessName, address, contactNumber, email, logoDataUrl (small, ≤ 200 KB), currency `PHP`, dateFormat, timeZone `Asia/Manila`, idleLockMinutes (30).

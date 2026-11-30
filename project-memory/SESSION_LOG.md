@@ -161,4 +161,11 @@
 - **Finding:** Spark plan cannot set another account's password or create accounts without signing the creator in; workaround = second app instance + new login per password set.
 - **Done:** interview Round 15 (4 answers); proposed D-075 … D-081; RQ-064 … RQ-068; KI-039 … KI-042 (KI-010 re-opened); A-010; Phase 18 planned; approvals HQ-1, HQ-2. No code changed.
 - **Next:** owner answers HQ-1 and HQ-2, then build Phase 18.
+- **Approved** (HQ-1: "I approve this design"; HQ-2: admin username is already `rjbugasan`) and asked to create a PR and merge to main after the changes.
+- Spike on the Auth emulator: a second Firebase app creates a member login while the admin stays signed in (PASS).
+- Built Phase 18 (see DEVELOPMENT_PHASES). Build-time refinements recorded as D-082 (open reads, restock costs visible, back-fill writes, live profile, offline cache).
+- Found while testing: the permission table forced the Add member dialog wider than the screen (header cells do not wrap); fixed with wrapping row headers and `min-width: 0` on dialog forms.
+- **Tests:** unit 176/176, rules 69/69 (Firestore + Auth emulators), 14 E2E suites on `/build` and on `/dist`.
+- **Release 0.13.0:** merged main into the branch, `npm run release` + `npm run verify:release` passed; PR created and merged. No APK (not asked).
+- **Next:** owner steps in FIREBASE_SETUP "Phase 18" (re-publish rules, re-enable sign-up, test one member) — KI-043.
 

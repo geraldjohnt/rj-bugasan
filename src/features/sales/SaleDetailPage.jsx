@@ -7,7 +7,7 @@ import { TextField, SelectField, TextAreaField } from '../../components/Field.js
 import { useToast } from '../../components/Toast.jsx';
 import { Link } from '../../app/router.jsx';
 import { useOnline } from '../../app/useOnline.js';
-import { useAuth } from '../../auth/AuthContext.jsx';
+import { useAuth, usePerm } from '../../auth/AuthContext.jsx';
 import { useDoc, useQuery, actorOf, errorMessage } from '../../data/useData.js';
 import { cancelSale, updateFulfillment } from '../../data/salesService.js';
 import { formatMoney } from '../../domain/money.js';
@@ -82,6 +82,7 @@ function DeliveryDialog({ open, onClose, adapter, sale }) {
 }
 
 export function SaleDetailPage({ adapter, id }) {
+  const perm = usePerm();
   const skus = useSkus(adapter);
   const online = useOnline();
   const business = useBusiness(adapter);
@@ -126,11 +127,11 @@ export function SaleDetailPage({ adapter, id }) {
           title={<span className="page-title-row">{sale.id} <PaymentStatusBadge sale={sale} />{isOB ? <Badge tone="info">Opening balance</Badge> : <FulfillmentBadge sale={sale} />}</span>}
           description={<>{formatDate(sale.saleDate)} · {sale.customerId === 'WALK_IN' ? 'Walk-in' : <Link to={`/customers/${sale.customerId}`}>{sale.customerName}</Link>} · {TERMS_LABELS[sale.terms]}</>}
           actions={<div className="button-row">
-            {active && sale.balanceC > 0 && <Button variant="primary" icon="payment" onClick={() => setDialog({ kind: 'pay' })} disabled={!online}>Record payment</Button>}
+            {active && sale.balanceC > 0 && perm.can('payments', 'add') && <Button variant="primary" icon="payment" onClick={() => setDialog({ kind: 'pay' })} disabled={!online}>Record payment</Button>}
             {!isOB && <Button icon="print" onClick={printReceipt}>Print receipt</Button>}
-            {active && hasOpenRows && <Button icon="reschedule" onClick={() => setDialog({ kind: 'reschedule' })} disabled={!online}>Reschedule</Button>}
-            {active && !isOB && <Button icon="items" onClick={() => setDialog({ kind: 'delivery' })} disabled={!online}>Delivery</Button>}
-            {active && <Button icon="cancel" variant="ghost" onClick={() => setDialog({ kind: 'cancel' })} disabled={!online}>{isOB ? 'Cancel entry' : 'Cancel sale'}</Button>}
+            {active && hasOpenRows && perm.can('sales', 'edit') && <Button icon="reschedule" onClick={() => setDialog({ kind: 'reschedule' })} disabled={!online}>Reschedule</Button>}
+            {active && !isOB && perm.can('sales', 'edit') && <Button icon="items" onClick={() => setDialog({ kind: 'delivery' })} disabled={!online}>Delivery</Button>}
+            {active && perm.can(isOB ? 'openingBalances' : 'sales', 'delete') && <Button icon="cancel" variant="ghost" onClick={() => setDialog({ kind: 'cancel' })} disabled={!online}>{isOB ? 'Cancel entry' : 'Cancel sale'}</Button>}
           </div>} />
       </div>
       {!active && <Banner tone="info">Cancelled {sale.cancel && sale.cancel.at ? formatDateTime(sale.cancel.at) : ''}: {sale.cancel && sale.cancel.reason}. {isOB ? 'It no longer counts in the customer\'s balance' : 'Stock was returned'}{sale.cancel && sale.cancel.refundedC ? ` and ${formatMoney(sale.cancel.refundedC)} refunded` : ''}. {isOB ? '.' : ' This sale no longer counts in sales or profit.'}</Banner>}
@@ -141,7 +142,7 @@ export function SaleDetailPage({ adapter, id }) {
         <div className="stat"><div className="stat-label">Paid</div><div className="stat-value">{formatMoney(active ? sale.paidC : 0)}</div></div>
         <div className="stat"><div className="stat-label">Balance</div><div className={`stat-value ${active && sale.balanceC ? 'is-warning' : ''}`}>{formatMoney(active ? sale.balanceC : 0)}</div></div>
         {isOB ? <div className="stat"><div className="stat-label">Original date</div><div className="stat-value">{formatDate(sale.saleDate)}</div></div>
-          : <div className="stat"><div className="stat-label">Gross profit (items)</div><div className={`stat-value ${marginC < 0 ? 'is-danger' : ''}`}>{active ? formatMoney(marginC) : '—'}</div></div>}
+          : perm.seeCosts && <div className="stat"><div className="stat-label">Gross profit (items)</div><div className={`stat-value ${marginC < 0 ? 'is-danger' : ''}`}>{active ? formatMoney(marginC) : '—'}</div></div>}
       </div>
 
       {!isOB && <Panel title="Items" flush>

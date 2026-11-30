@@ -141,3 +141,13 @@ See root CLAUDE.md "Release procedure".
 - Backup: `exportBackup(adapter, actor, now, { includePhotos })`; a backup without `customerPhotos` restores customers and keeps existing photo documents only for slots the restored customer lists (`planRestore`).
 - Sample data: pins for 3 sample customers and one drawn store photo (`src/data/samplePhotos.js`, ~28 KB) on Aling Nena (House / Store), added only where missing.
 - E2E `tests/e2e/phase17.e2e.js` answers tile requests locally with a generated PNG (`context.route`) and grants a fake geolocation.
+
+## Phase 18 (2026-11-30) — members and permissions
+- One source of truth for pages/actions: `src/domain/permissions.js` (`PAGES`). The rules use the same keys (`can('sales', 'add')`). Adding a page = add it to `PAGES`, `requirementOf`, and the rules.
+- `usePerm()` from `auth/AuthContext.jsx` → `perm.can(page, action)`, `perm.seeCosts`, `perm.admin`. Buttons are hidden (not disabled) when not allowed.
+- Firebase member creation: `createLogin()` in `authService.js` opens `firebase.initializeApp(app.options, 'member-…')` with `Persistence.NONE` (and the Auth emulator when the main app uses it), creates the account, signs it out and deletes the app. Needs Firebase "Enable create (sign-up)" on; `operation-not-allowed` → a clear message.
+- Set password writes, in one batch: new `users/{newUid}` (copy), old `users/{oldUid}` `{ active:false, supersededBy }`, `usernames/{u}` → new email/uid, activity entry. Delete: `users` `{ active:false, deleted:true }`, `usernames/{u}` `{ uid, deleted:true }` (sign-in lookup ignores deleted names).
+- Live profile: `watchProfile` listens to the signed-in user's own `users` doc; changes re-emit the user (permissions apply at once); inactive → sign out.
+- Demo mode: members in localStorage `rj-ims-demo-members` (plain demo passwords); session key holds the uid ('1' = admin, older sessions). Activity entries via the Mock adapter.
+- Reports: `hideCosts(tab, report)` drops cost columns (with their footer cells) and cost stats; reports flagged `costs: true` are hidden.
+- `npm run test:rules` now starts the Firestore **and Auth** emulators (`firebase.json` has `emulators.auth` on port 9099).

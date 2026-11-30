@@ -76,6 +76,13 @@ Do steps 1–3 in one sitting: until the owner exists, the first person to compl
 7. **Check on the store PC** (Edge/Chrome/Firefox): sign in, one sale, one receipt print, one CSV export, one backup download (KI-009, KI-015, KI-019, KI-021).
 8. Hand the client the `/dist` folder (zip) or the GitHub Pages link, plus `guide.html` (also in the app's user menu → User guide).
 
+## Phase 18 — members and permissions (owner)
+1. Re-publish the rules once this is released: `npm run deploy:rules` (or paste `firebase/firestore.rules` into Firestore → Rules → Publish). No new indexes. Without this, adding a member is refused and members get "permission" errors.
+2. **Turn public sign-up back on** (supersedes "close public sign-up" in the Phase 2 and Phases 11–12 steps, D-076): Authentication → Settings → User actions → tick **Enable create (sign-up)** → Save. The app creates member logins from your browser and needs this on. Accounts made by anyone else get no data (the rules need a member profile that only the admin can write) — KI-010.
+3. Sign in as **rjbugasan** → Settings → **Members** → Add member. Sign in as that member on another browser (or a private window) and check the menu shows only the pages you ticked.
+4. Try **Set password** and **Delete** once on a test member. Each new password and each deleted member leaves an unused login under Authentication → Users (KI-040); you may delete those by hand there. Never delete your own (the admin) login.
+5. Open the app once while online on every PC/phone that will be used offline, so the signed-in profile is saved for offline use (D-081).
+
 ## Phases 16–17 — receipt size, customer photos, map pins (owner)
 1. Re-publish the rules once this is released: `npm run deploy:rules` (or paste `firebase/firestore.rules` into Firestore → Rules → Publish). No new indexes. Without this, saving a photo or a map pin is refused.
 2. Settings → Sales → **Receipt paper size**: keep A5 or choose A4 / Half A5, then print one sale receipt on the store printer and check the paper (KI-033).

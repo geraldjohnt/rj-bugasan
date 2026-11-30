@@ -91,4 +91,5 @@
 - **Release 0.12.1:** merged main, `npm run release` + `npm run verify:release` passed on `/dist`; PR created and merged to main. No APK (not asked).
 
 ## 2026-11-30 (session 16)
-- Planned Phase 18 Members and permissions (Round 15, D-075 … D-081); awaiting approval. No code changed.
+- Planned Phase 18 Members and permissions (Round 15, D-075 … D-081); awaiting approval. No code changed.- Phase 18 approved and built: Settings → Members, per-page permissions (app + rules), See costs & profit, Set password, Delete, sample members (demo), guide section. **Release 0.13.0.**
+

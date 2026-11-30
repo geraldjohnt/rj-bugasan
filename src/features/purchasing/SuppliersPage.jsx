@@ -5,7 +5,7 @@ import { TextField, SelectField } from '../../components/Field.jsx';
 import { useToast } from '../../components/Toast.jsx';
 import { Link, navigate } from '../../app/router.jsx';
 import { useOnline } from '../../app/useOnline.js';
-import { useAuth } from '../../auth/AuthContext.jsx';
+import { useAuth, usePerm } from '../../auth/AuthContext.jsx';
 import { useQuery, useDoc, actorOf, errorMessage } from '../../data/useData.js';
 import { setSupplierStatus, ensureSupplierCodes } from '../../data/purchasingService.js';
 import { formatMoney } from '../../domain/money.js';
@@ -28,6 +28,7 @@ function supplierStats(restocks) {
 }
 
 export function SuppliersPage({ adapter }) {
+  const perm = usePerm();
   const { rows, error } = useQuery(adapter, 'suppliers', { orderBy: [['nameLower', 'asc']] }, 'suppliers');
   const auth = useAuth();
   const online = useOnline();
@@ -56,7 +57,7 @@ export function SuppliersPage({ adapter }) {
   return (
     <div className="page stack">
       <PageHeader title="Suppliers" description="Where your rice comes from. Open a supplier to see its orders and deliveries."
-        actions={<Button variant="primary" icon="plus" onClick={() => setAdding(true)} disabled={!online}>Add supplier</Button>} />
+        actions={perm.can('suppliers', 'add') && <Button variant="primary" icon="plus" onClick={() => setAdding(true)} disabled={!online}>Add supplier</Button>} />
       {error && <Banner tone="danger">{errorMessage(error)}</Banner>}
       <Panel flush>
         <div className="toolbar">
@@ -68,7 +69,7 @@ export function SuppliersPage({ adapter }) {
           <DataTable caption="Suppliers" columns={columns} rows={shown}
             empty={rows.length
               ? <EmptyState icon="search" title="No matching suppliers">Change the search or filters.</EmptyState>
-              : <EmptyState icon="suppliers" title="No suppliers yet" action={<div className="button-row"><Button variant="primary" icon="plus" onClick={() => setAdding(true)} disabled={!online}>Add supplier</Button></div>}>
+              : <EmptyState icon="suppliers" title="No suppliers yet" action={perm.can('suppliers', 'add') ? <div className="button-row"><Button variant="primary" icon="plus" onClick={() => setAdding(true)} disabled={!online}>Add supplier</Button></div> : null}>
                   Add the suppliers you buy rice from, then record restock orders.</EmptyState>} />
         )}
       </Panel>
@@ -78,6 +79,7 @@ export function SuppliersPage({ adapter }) {
 }
 
 export function SupplierDetailPage({ adapter, id }) {
+  const perm = usePerm();
   const { doc: s, error } = useDoc(adapter, 'suppliers', id);
   const { rows: restocks } = useQuery(adapter, 'restocks', { where: [['supplierId', '==', id]] }, `supplier-restocks-${id}`);
   const { rows: suppliers } = useQuery(adapter, 'suppliers', { orderBy: [['nameLower', 'asc']] }, 'suppliers');
@@ -96,9 +98,9 @@ export function SupplierDetailPage({ adapter, id }) {
       <Link to="/suppliers" className="back-link">← Suppliers</Link>
       <PageHeader title={<span className="page-title-row">{s.name}{archived && <Badge>Archived</Badge>}</span>} description={[s.code, s.contactPerson, s.contactNumber].filter(Boolean).join(' · ') || null}
         actions={<div className="button-row">
-          {!archived && <Button variant="primary" icon="restocks" onClick={() => navigate(`/restocks/new?supplier=${id}`)} disabled={!online}>New restock</Button>}
-          <Button icon="edit" onClick={() => setEditing(true)} disabled={!online}>Edit</Button>
-          <Button icon={archived ? 'restore' : 'archive'} onClick={() => setConfirm(true)} disabled={!online}>{archived ? 'Restore' : 'Archive'}</Button>
+          {!archived && perm.can('restocks', 'add') && <Button variant="primary" icon="restocks" onClick={() => navigate(`/restocks/new?supplier=${id}`)} disabled={!online}>New restock</Button>}
+          {perm.can('suppliers', 'edit') && <Button icon="edit" onClick={() => setEditing(true)} disabled={!online}>Edit</Button>}
+          {perm.can('suppliers', 'delete') && <Button icon={archived ? 'restore' : 'archive'} onClick={() => setConfirm(true)} disabled={!online}>{archived ? 'Restore' : 'Archive'}</Button>}
         </div>} />
       <div className="stat-strip">
         <div className="stat"><div className="stat-label">Orders</div><div className="stat-value">{st.orders}</div></div>

@@ -7,8 +7,10 @@ import { useQuery, errorMessage } from '../../data/useData.js';
 import { formatMoney } from '../../domain/money.js';
 import { FULFILLMENT_LABELS, PAYMENT_STATUS_LABELS, TERMS_LABELS } from '../../domain/sales.js';
 import { SalesTable } from './SaleTables.jsx';
+import { usePerm } from '../../auth/AuthContext.jsx';
 
 export function SalesPage({ adapter }) {
+  const perm = usePerm();
   const [limit, setLimit] = React.useState(200);
   const { rows, error } = useQuery(adapter, 'sales', { orderBy: [['saleDate', 'desc']], limit }, `sales-${limit}`);
   const [search, setSearch] = React.useState('');
@@ -32,7 +34,7 @@ export function SalesPage({ adapter }) {
   return (
     <div className="page stack">
       <PageHeader title="Sales" description="Every sale, newest first. Cancelled sales stay visible but do not count in the totals."
-        actions={<Button variant="primary" icon="newSale" onClick={() => navigate('/sales/new')}>New sale</Button>} />
+        actions={perm.can('sales', 'add') && <Button variant="primary" icon="newSale" onClick={() => navigate('/sales/new')}>New sale</Button>} />
       {error && <Banner tone="danger">{errorMessage(error)}</Banner>}
       <div className="stat-strip">
         <div className="stat"><div className="stat-label">Sales shown</div><div className="stat-value">{rows ? active.length : '—'}</div></div>
@@ -55,7 +57,7 @@ export function SalesPage({ adapter }) {
           <SalesTable rows={shown}
             empty={all.length
               ? <EmptyState icon="search" title="No matching sales">Change the search or filters.</EmptyState>
-              : <EmptyState icon="sales" title="No sales yet" action={<div className="button-row"><Button variant="primary" icon="newSale" onClick={() => navigate('/sales/new')}>New sale</Button></div>}>
+              : <EmptyState icon="sales" title="No sales yet" action={perm.can('sales', 'add') ? <div className="button-row"><Button variant="primary" icon="newSale" onClick={() => navigate('/sales/new')}>New sale</Button></div> : null}>
                   Record your first sale (or load sample data under Settings → System).</EmptyState>} />
         )}
         {rows && rows.length >= limit && <div className="list-more"><Button size="sm" onClick={() => setLimit(limit + 200)}>Show more</Button></div>}

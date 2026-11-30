@@ -62,7 +62,7 @@
 | DF-001 | Calendar Week and Day views | User chose Month + Agenda for v1 (R5-Q4) |
 | DF-002 | Formal purchase orders | Not needed for single store (R5-Q1) |
 | DF-003 | Thermal receipt layout | Not selected (R3-Q8) |
-| DF-004 | Staff accounts & roles UI | Planned as Phase 18 (R15, D-075 … D-081, awaiting HQ-1) |
+| DF-004 | Staff accounts & roles UI | Built in Phase 18 (2026-11-30, RQ-064 … RQ-068) |
 | DF-005 | SMS sending, barcode/scale hardware, multiple branches | Not selected for future planning (R8-Q4) |
 | DF-006 | Automatic cloud backups (Blaze plan) | Manual export chosen (R7-Q3) |
 | DF-007 | Phone access via Firebase Hosting | PC only for now (D-014) |

@@ -10,7 +10,7 @@ import { TextField, TextAreaField, Segmented } from '../../components/Field.jsx'
 import { useToast } from '../../components/Toast.jsx';
 import { Link, navigate } from '../../app/router.jsx';
 import { useOnline } from '../../app/useOnline.js';
-import { useAuth } from '../../auth/AuthContext.jsx';
+import { useAuth, usePerm } from '../../auth/AuthContext.jsx';
 import { useQuery, actorOf, errorMessage } from '../../data/useData.js';
 import { createEvent, updateEvent, deleteEvent } from '../../data/calendarService.js';
 import { today, parseDate, toDateString, daysInMonth, formatDate, daysBetween } from '../../domain/dates.js';
@@ -31,6 +31,7 @@ const loadFilters = () => { try { return { ...ALL_ON, ...(JSON.parse(localStorag
 const saveFilters = (f) => { try { localStorage.setItem(FILTER_KEY, JSON.stringify(f)); } catch (e) { /* private mode */ } };
 
 function EventDialog({ open, onClose, adapter, event, date }) {
+  const perm = usePerm();
   const auth = useAuth();
   const toast = useToast();
   const online = useOnline();
@@ -53,7 +54,7 @@ function EventDialog({ open, onClose, adapter, event, date }) {
   return (
     <Dialog open={open} onClose={onClose} size="sm" title={event ? 'Edit event' : 'Add event'}
       footer={<>
-        {event && <Button variant="danger" icon="trash" onClick={() => run(() => deleteEvent(adapter, actorOf(auth.user), event.id), 'Event deleted.')} disabled={!online || busy} className="dialog-footer-start">Delete</Button>}
+        {event && perm.can('calendar', 'delete') && <Button variant="danger" icon="trash" onClick={() => run(() => deleteEvent(adapter, actorOf(auth.user), event.id), 'Event deleted.')} disabled={!online || busy} className="dialog-footer-start">Delete</Button>}
         <Button onClick={onClose}>Cancel</Button><Button variant="primary" type="submit" form="event-form" loading={busy} disabled={!online}>{event ? 'Save' : 'Add event'}</Button>
       </>}>
       <form id="event-form" onSubmit={submit} noValidate className="form-stack">
@@ -149,6 +150,7 @@ function EventRow({ e, onOpen }) {
 }
 
 export function CalendarPage({ adapter, view: viewParam, monthParam }) {
+  const perm = usePerm();
   const now = today();
   const view = viewParam === 'agenda' ? 'agenda' : 'month';
   const ym = parseMonthKey(monthParam, now);
@@ -189,7 +191,7 @@ export function CalendarPage({ adapter, view: viewParam, monthParam }) {
   return (
     <div className="page stack">
       <PageHeader title="Calendar" description="Sales, payments due, deliveries, restocks and your own reminders. Click an entry to see its details."
-        actions={<Button variant="primary" icon="addEvent" onClick={() => setDialog({ date: now >= monthFrom && now <= monthTo ? now : monthFrom })} disabled={!online}>Add event</Button>} />
+        actions={perm.can('calendar', 'add') && <Button variant="primary" icon="addEvent" onClick={() => setDialog({ date: now >= monthFrom && now <= monthTo ? now : monthFrom })} disabled={!online}>Add event</Button>} />
       {error && <Banner tone="danger">{errorMessage(error)}</Banner>}
       {overdueCount > 0 && <Banner tone="warning" action={<Link to="/collections/overdue">Open collections</Link>}>{overdueCount} installment(s) or balance(s) are overdue.</Banner>}
       <Panel flush>
@@ -244,14 +246,14 @@ export function CalendarPage({ adapter, view: viewParam, monthParam }) {
         )}
       </Panel>
       <Dialog open={!!dayOpen} onClose={() => setDayOpen(null)} size="sm" title={dayOpen ? formatDate(dayOpen) : ''}
-        footer={<><Button icon="addEvent" onClick={() => { const d = dayOpen; setDayOpen(null); setDialog({ date: d }); }} disabled={!online}>Add event on this day</Button><Button variant="primary" onClick={() => setDayOpen(null)}>Close</Button></>}>
+        footer={<>{perm.can('calendar', 'add') && <Button icon="addEvent" onClick={() => { const d = dayOpen; setDayOpen(null); setDialog({ date: d }); }} disabled={!online}>Add event on this day</Button>}<Button variant="primary" onClick={() => setDayOpen(null)}>Close</Button></>}>
         {dayOpen && ((byDate[dayOpen] || []).length ? <div className="agenda">{byDate[dayOpen].map((e) => <EventRow key={e.id} e={e} onOpen={(x) => { setDayOpen(null); openEvent(x); }} />)}</div>
           : <p className="muted">Nothing on this day{Object.values(filters).some((v) => !v) ? ' (some categories are hidden)' : ''}.</p>)}
       </Dialog>
       <Dialog open={!!shown} onClose={() => setShown(null)} size="md" title={shown ? shown.title : ''}
         footer={shown && <>
-          {shown.custom ? <Button icon="edit" onClick={() => { const c = shown.custom; setShown(null); setDialog({ event: c }); }} disabled={!online}>Edit</Button>
-            : shown.to && <Button onClick={() => { const to = shown.to; setShown(null); navigate(to); }}>{shown.restock ? 'Open restock' : 'Open sale'}</Button>}
+          {shown.custom ? perm.can('calendar', 'edit') && <Button icon="edit" onClick={() => { const c = shown.custom; setShown(null); setDialog({ event: c }); }} disabled={!online}>Edit</Button>
+            : shown.to && perm.can(shown.restock ? 'restocks' : 'sales') && <Button onClick={() => { const to = shown.to; setShown(null); navigate(to); }}>{shown.restock ? 'Open restock' : 'Open sale'}</Button>}
           <Button variant="primary" onClick={() => setShown(null)}>Close</Button>
         </>}>
         {shown && <EventDetails e={shown} now={now} />}

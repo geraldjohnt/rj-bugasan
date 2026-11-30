@@ -10,7 +10,7 @@ import { useToast } from '../../components/Toast.jsx';
 import { useAuth } from '../../auth/AuthContext.jsx';
 import { useOnline } from '../../app/useOnline.js';
 import { actorOf, errorMessage } from '../../data/useData.js';
-import { loadSampleData } from '../../data/sampleData.js';
+import { loadSampleData, loadSampleMembers } from '../../data/sampleData.js';
 
 function SampleDataButton({ adapter, variant = 'secondary' }) {
   const auth = useAuth();
@@ -27,8 +27,9 @@ function SampleDataButton({ adapter, variant = 'secondary' }) {
     try {
       await auth.service.unlock(password); // re-checks the password of the signed-in user; changes nothing
       const r = await loadSampleData(adapter, actorOf(auth.user));
-      const any = r.created || r.customers || r.sales || r.suppliers || r.restocks || r.expenses;
-      toast({ message: any ? `Sample data loaded: ${r.created} item(s), ${r.customers} customer(s), ${r.sales || 0} sale(s), ${r.openingBalances || 0} opening balance(s), ${r.suppliers || 0} supplier(s), ${r.restocks || 0} restock(s) and ${r.expenses || 0} expense(s) added.` : 'Sample data is already loaded.' });
+      const members = await loadSampleMembers(auth.service, actorOf(auth.user));   // demo mode only (D-081)
+      const any = r.created || r.customers || r.sales || r.suppliers || r.restocks || r.expenses || members;
+      toast({ message: any ? `Sample data loaded: ${r.created} item(s), ${r.customers} customer(s), ${r.sales || 0} sale(s), ${r.openingBalances || 0} opening balance(s), ${r.suppliers || 0} supplier(s), ${r.restocks || 0} restock(s), ${r.expenses || 0} expense(s)${members ? ` and ${members} member(s)` : ''} added.` : 'Sample data is already loaded.' });
       setOpen(false);
     } catch (err) { setError(errorMessage(err)); }
     setBusy(false);
@@ -43,7 +44,7 @@ function SampleDataButton({ adapter, variant = 'secondary' }) {
           <p>Adds sample rice items with opening stock and batches, sample customers, sales with installments and charges, payments, opening balances, suppliers with restock orders, expenses and calendar reminders, so you can try the system.</p>
           {adapter.kind === 'firestore'
             ? <Banner tone="warning">This writes to your real database. Use it only for testing; sample records are kept like any other record.</Banner>
-            : <p className="muted">Demo mode: the data stays in this browser only.</p>}
+            : <p className="muted">Demo mode: the data stays in this browser only. Also adds two sample members, <strong>cashier</strong> and <strong>stockman</strong> (password demo1234).</p>}
           <p className="muted">Items and customers that already exist (same name) are skipped. Sales, restocks, expenses and reminders are added only on a first, complete load.</p>
           <PasswordField label="Your password" required value={password} onChange={(e) => { setPassword(e.target.value); setError(null); }} autoComplete="current-password" data-autofocus />
         </form>
@@ -55,7 +56,7 @@ function SampleDataButton({ adapter, variant = 'secondary' }) {
 export function SampleDataPanel({ adapter }) {
   return (
     <Panel title="Sample data" actions={<SampleDataButton adapter={adapter} />}>
-      <p className="muted">Password protected. Fills the system with realistic test records for the modules built so far (currently: Inventory, Customers, Sales, Payments, Collections, Opening balances, Restocks, Suppliers, Expenses and Calendar; the Dashboard and Reports use all of it).</p>
+      <p className="muted">Password protected. Fills the system with realistic test records for the modules built so far (currently: Inventory, Customers, Sales, Payments, Collections, Opening balances, Restocks, Suppliers, Expenses, Calendar and, in demo mode, sample Members; the Dashboard and Reports use all of it).</p>
     </Panel>
   );
 }

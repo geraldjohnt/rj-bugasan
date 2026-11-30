@@ -3,8 +3,24 @@
  * The idle lock is a convenience lock for an unattended screen: it records the last activity time so that
  * reopening the app after the idle period also starts locked. Real security remains Firebase Auth + rules.
  */
+import { can as canDo, canSeeCosts, isAdmin } from '../domain/permissions.js';
+
 const AuthContext = React.createContext(null);
 export const useAuth = () => React.useContext(AuthContext);
+
+/**
+ * Permissions of the signed-in user (Phase 18, D-078/D-079):
+ *   const perm = usePerm(); perm.can('sales', 'add'); perm.seeCosts; perm.admin
+ */
+export function usePerm() {
+  const auth = React.useContext(AuthContext);
+  const user = auth && auth.user;
+  return React.useMemo(() => ({
+    can: (page, action = 'view') => canDo(user, page, action),
+    seeCosts: canSeeCosts(user),
+    admin: isAdmin(user),
+  }), [user]);
+}
 
 const LAST_ACTIVITY_KEY = 'rj-ims-last-activity';
 const LOCKED_KEY = 'rj-ims-locked';
