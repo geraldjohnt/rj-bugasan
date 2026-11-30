@@ -104,3 +104,5 @@ Planned tests: see TESTING_STRATEGY.md.
 | Security rules incl. Phase 19 (2 tests: services through rules; malformed careOf/work refused) | PASS (71/71 total) | 2026-11-30 | `tests/rules/phase19.rules.test.js` |
 | E2E phase19, demo mode, file:// on /build — 12 steps (list sub-text and search, details, add/edit with validation and suggestions, pickers, Collections, Reports search + Care of column + P&L no search, aging due date + print + CSV, phone width) | PASS | 2026-11-30 | `tests/e2e/phase19.e2e.js` |
 | Phase 19 on the real Firebase project | Not run | — | Owner re-publishes rules (FIREBASE_SETUP "Phase 19") |
+| Phase 20 unit: Needs attention, Today items, backup notice, permission filter/count | PASS 4 new (187/187 total) | 2026-11-30 | `tests/domain/notifications.test.js` |
+| E2E phase20, demo mode, file:// on /build — 11 steps (sidebar version, bell beside name + count, Dashboard without backup banner, pinned backup first, Needs attention, Today event, Escape/navigation close, Back up now, member filtering, one-line aging/inventory search, phone layout) | PASS | 2026-11-30 | `tests/e2e/phase20.e2e.js` |

@@ -176,3 +176,10 @@
 - **Tests:** unit 183/183, rules 71/71, E2E phase19 12/12 on `/build`; release checks on `/dist` (see PROJECT_STATUS Releases).
 - **Next:** owner re-publishes rules (FIREBASE_SETUP "Phase 19", KI-045).
 
+## 2026-11-30 — Session 18: notification bell (Phase 20)
+- **Request:** notification bell beside the name; backup notice pinned there and removed from the page; today's due dates, scheduled restocks/deliveries and other things today; Needs attention; mobile friendly; nothing saved. Mid-build: screenshot of the Receivables aging toolbar — put "Search", the box and "As of" on one line. Then: show the current version at the bottom of the sidebar.
+- **Interview:** Round 17 (R17-Q1 … R17-Q5); decisions D-087 … D-091.
+- **Built:** see DEVELOPMENT_PHASES "Phase 20". Found while testing: the inline search wrapped because `flex: 1` (zero basis) and the later `.input { width: 100% }` rule; fixed. Event times showed twice in the bell; fixed.
+- **Tests:** unit 187/187, E2E phase20 11/11 on `/build`; `system.e2e.js` updated to look for the backup reminder in the bell (intended, D-088); release checks on `/dist` (see PROJECT_STATUS Releases).
+- **Next:** owner checks the bell on the store PC and a phone.
+

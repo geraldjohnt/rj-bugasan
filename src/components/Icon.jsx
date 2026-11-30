@@ -7,7 +7,7 @@ import {
   PackageOpen, SlidersHorizontal, ArrowLeft, Trash2, Save, CircleCheck, Link, Database,
   Printer, Phone, Copy, Ban, CalendarClock, UserPlus, Receipt, Undo2, Contact, Star, Banknote, FileText, Minus,
   ChevronLeft, ChevronRight, Download, PackageCheck, CalendarPlus, List, CalendarRange, CircleStop, TrendingUp, Image,
-  Camera, MapPin, Map as MapIcon, Navigation, LocateFixed, ExternalLink,
+  Camera, MapPin, Map as MapIcon, Navigation, LocateFixed, ExternalLink, Bell, Pin,
 } from 'lucide';
 
 const ICONS = {
@@ -25,6 +25,7 @@ const ICONS = {
   prev: ChevronLeft, next: ChevronRight, download: Download, receive: PackageCheck, addEvent: CalendarPlus, agenda: List,
   month: CalendarRange, close2: CircleStop, trend: TrendingUp, image: Image,
   camera: Camera, pin: MapPin, map: MapIcon, directions: Navigation, locate: LocateFixed, external: ExternalLink,
+  bell: Bell, pinned: Pin,
 };
 
 export function Icon({ name, size = 18, className = '', title }) {

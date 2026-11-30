@@ -158,3 +158,9 @@ See root CLAUDE.md "Release procedure".
 - Reports: `filterReportData(tab, data, search, { customersById, matchCustomer, skuById })` runs **before** each report is built (totals follow); Profit by item filters its built rows (`filterItemRows`). `addCareOfColumn` inserts the column after the customer column and an empty footer cell at the same index (footers are positional, `hideCosts` still works). The Reports page now also loads `customers` for Sales / Cash / Aging and `items` for Sales (SKU search).
 - Aging `dueDate` = min `dueDate` of the customer's unpaid rows (equals the oldest overdue when there is one).
 - Sample data adds Care of / work to existing sample customers where missing (idempotent).
+
+## Phase 20 (2026-11-30) — notification bell
+- `buildNotifications(src, now, { can, isOwner })` in `src/domain/notifications.js`; Today reuses `buildEvents` (calendar) filtered to `date === now`, not done, categories PAYMENT_DUE / PROMISE / DELIVERY / RESTOCK / OTHER. Needs attention moved out of DashboardPage into `attentionItems` (one list for Dashboard and bell).
+- `NotificationBell` (in `Shell`, which now receives `adapter`) subscribes to open installments, items, pending sales, open restocks, today's `calendarEvents` (`date == today`) and `settings/backup`, using the Dashboard's query keys. Members' reads are allowed by the rules (reads are `isActive()`).
+- Closes on outside click, Escape, route change, or choosing an entry. Phone (≤ 767px): `.notif` is static and the panel `position: fixed` under the top bar.
+- `.inline-search .inline-search-input` needs the two-class selector: `.input { width: 100% }` comes later in components.css.

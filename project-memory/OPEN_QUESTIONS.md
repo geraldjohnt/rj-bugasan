@@ -53,3 +53,6 @@ Status values: Open · Answered (see INTERVIEW_LOG) · Deferred
 
 ## Care of, work details, report search (raised 2026-11-30)
 All questions answered in Round 16 (INTERVIEW_LOG R16-Q1 … R16-Q24); no open questions.
+
+## Notification bell (raised 2026-11-30)
+All questions answered in Round 17 (INTERVIEW_LOG R17-Q1 … R17-Q6); no open questions.

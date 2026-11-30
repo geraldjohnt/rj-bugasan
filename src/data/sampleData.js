@@ -62,6 +62,10 @@ export async function loadSampleData(adapter, actor, asOf = today()) {
   }
   const c = await loadCustomersAndSales(adapter, actor, asOf, ids);
   const p = await loadPurchasing(adapter, actor, asOf, ids);
+  // Phase 20 sample (D-025): one calendar event on the load day, so the notification bell has a "Today" entry.
+  const todayEvent = { title: 'Collection round: Rodel Bautista customers', date: asOf, time: '14:00', note: 'Sample notification for today' };
+  const onDay = await adapter.query('calendarEvents', { where: [['date', '==', asOf]] });
+  if (!onDay.some((e) => e.title === todayEvent.title)) { await createEvent(adapter, actor, validateEventForm(todayEvent).data); p.events = (p.events || 0) + 1; }
   return { created, skipped, ...c, ...p };
 }
 

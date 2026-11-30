@@ -98,3 +98,11 @@
 - **Reports:** Search on every report except Profit & loss (filters rows and totals); Care of column in Sales, Cash collected and Receivables aging when a shown customer has one; Print / PDF and Export CSV state the search; Receivables aging shows a Due date (earliest unpaid due date).
 - Firestore rules accept `careOf` and `work` on customers; sample data, user guide, tests (unit 183, rules 71, E2E phase19 12 steps).
 - **Release 0.14.0:** `npm run release` + `npm run verify:release` passed; PR created and merged. No APK (not asked).
+
+## 2026-11-30 (session 18) — Phase 20
+- **Notification bell** in the top bar beside the user name, with a count: pinned backup reminder (owner) with "Back up now", Needs attention, and Today (payments due, promised payments, deliveries and restocks scheduled today, calendar events). Live, nothing stored; members see only what their pages allow; full-width panel on phones.
+- Backup reminder removed from the Dashboard (still on the Backup page); Dashboard keeps Needs attention.
+- Reports: Receivables aging and Inventory valuation show "Search [box] As of …" on one line.
+- Sidebar: app version at the bottom (after the menu when it scrolls).
+- Sample data: a calendar event on the load day. Guide updated. Tests: unit 187, E2E phase20 11 steps; system E2E checks the backup reminder in the bell.
+- **Release 0.15.0:** `npm run release` + `npm run verify:release` passed; PR created and merged. No APK (not asked).

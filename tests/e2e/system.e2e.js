@@ -52,7 +52,7 @@ const addDays = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 86400000).
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rj-e2e-'));
 let backupPath, obId;
 
-await step('Sign in, load sample data; dashboard reminds that no backup exists', async () => {
+await step('Sign in, load sample data; the notification bell reminds that no backup exists (D-088)', async () => {
   await page.goto(url + '#/');
   await page.fill('input[autocomplete="username"]', 'owner');
   await page.fill('input[autocomplete="current-password"]', 'demo1234');
@@ -61,7 +61,10 @@ await step('Sign in, load sample data; dashboard reminds that no backup exists',
   await loadSample();
   await toast('opening balance(s)');
   await page.goto(url + '#/');
-  await page.waitForSelector('.banner:has-text("No backup has been downloaded yet")');
+  // Phase 20 (D-087, D-088): the reminder moved from the Dashboard into the bell's pinned notice.
+  await page.click('.notif-button');
+  await page.waitForSelector('.notif-pinned:has-text("No backup has been downloaded yet")');
+  await page.keyboard.press('Escape');
 });
 
 await step('Settings → System: Android app panel links to the newest APK in the folder (D-059)', async () => {
