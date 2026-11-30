@@ -97,3 +97,6 @@
 | RQ-071 | Customer searches (Customers, New sale and Opening balance pickers, Collections, Reports) match the Care of name and the company, not the position. | R16, D-083, D-084 |
 | RQ-072 | Reports (except Profit & loss) have a Search that filters rows and totals; customer reports show a Care of column when relevant; Print / PDF and CSV state the search. | R16, D-085 |
 | RQ-073 | Receivables aging shows each customer's earliest unpaid due date (screen, print, CSV). | R16, D-086 |
+| RQ-074 | A notification bell beside the user name lists the pinned backup notice (owner), Needs attention and today's payments due, promises, deliveries, restocks and calendar events; live, nothing stored; works on phones. | R17, D-087 … D-089 |
+| RQ-075 | The backup notice no longer shows on the Dashboard (kept on the Backup page). | R17, D-088 |
+| RQ-076 | The sidebar shows the app version at its bottom (after the menu when it scrolls). | R17, D-091 |

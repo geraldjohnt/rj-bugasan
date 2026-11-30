@@ -380,13 +380,20 @@ export function ReportsPage({ adapter, tab: tabParam, query }) {
       <Panel flush>
         <Tabs label="Reports" tabs={shownReports.map((r) => ({ value: r.value, label: r.label }))} value={tab} onChange={(t) => go(t)} />
         <div className="toolbar">
-          {meta.noRange ? <span className="muted">{period}</span> : <>
+          {meta.noRange ? (
+            // Phase 20 (user, 2026-11-30): label, search box and "As of" on one line for reports without a period.
+            <div className="inline-search">
+              {!meta.noSearch && <><label htmlFor="report-search" className="inline-search-label">Search</label>
+                <input id="report-search" className="input inline-search-input" type="search" value={searchText} onChange={(e) => setSearch(e.target.value)} placeholder={SEARCH_HINTS[tab]} /></>}
+              <span className="muted inline-search-asof">{period}</span>
+            </div>
+          ) : <>
             <SelectField label="Period" value={preset} onChange={(e) => { const p = ps.find((x) => x.value === e.target.value); if (p) go(tab, p.from, p.to); }}
               options={[...ps.map((p) => ({ value: p.value, label: p.label })), { value: 'custom', label: 'Custom' }]} />
             <TextField label="From" type="date" value={from} onChange={(e) => isValidDate(e.target.value) && go(tab, e.target.value, to)} />
             <TextField label="To" type="date" value={to} onChange={(e) => isValidDate(e.target.value) && go(tab, from, e.target.value)} />
           </>}
-          {!meta.noSearch && <TextField label="Search" className="toolbar-search" type="search" value={searchText} onChange={(e) => setSearch(e.target.value)} placeholder={SEARCH_HINTS[tab]} />}
+          {!meta.noSearch && !meta.noRange && <TextField label="Search" className="toolbar-search" type="search" value={searchText} onChange={(e) => setSearch(e.target.value)} placeholder={SEARCH_HINTS[tab]} />}
           <span className="toolbar-end">{!meta.noRange && period}</span>
         </div>
         {badRange && <div className="panel-body"><Banner tone="warning">“From” is after “To”.</Banner></div>}

@@ -81,7 +81,7 @@ function Routes({ adapter, general, setGeneral }) {
   // Phase 18 (D-078): pages a member may not open. The start page sends them to the first page they may open.
   if (!canOpenPath(auth.user, path)) {
     if (path === '/') return <Redirect to={firstAllowedPath(auth.user, ALL_NAV_ITEMS.map((i) => i.path))} />;
-    return <Shell path={path} demo={adapter.kind === 'mock'} businessName={general.businessName}><NoAccessPage /></Shell>;
+    return <Shell path={path} adapter={adapter} demo={adapter.kind === 'mock'} businessName={general.businessName}><NoAccessPage /></Shell>;
   }
 
   let page;
@@ -118,7 +118,7 @@ function Routes({ adapter, general, setGeneral }) {
   else if (nav && (nav.path === path)) page = <PlannedPage item={nav} />;
   else page = <NotFoundPage />;
 
-  return <Shell path={path} demo={adapter.kind === 'mock'} businessName={general.businessName}>{page}</Shell>;
+  return <Shell path={path} adapter={adapter} demo={adapter.kind === 'mock'} businessName={general.businessName}>{page}</Shell>;
 }
 
 export function App({ adapter, authService }) {

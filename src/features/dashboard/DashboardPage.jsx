@@ -13,9 +13,8 @@ import { formatQty } from '../../domain/quantity.js';
 import { formatDate, today, addDays, parseDate } from '../../domain/dates.js';
 import { groupCollections } from '../../domain/collections.js';
 import { stockStatus, inventorySummary } from '../../domain/inventory.js';
-import { isOpenRestock } from '../../domain/purchasing.js';
 import { salesSummary, cashCollected, expensesSummary, dailySeries, monthBounds, receivablesAging, formatPct } from '../../domain/reports.js';
-import { BackupReminder } from '../system/BackupPage.jsx';
+import { attentionItems } from '../../domain/notifications.js';
 import { usePerm } from '../../auth/AuthContext.jsx';
 
 const SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -117,9 +116,7 @@ export function DashboardPage({ adapter }) {
   const active = items.rows.filter((i) => i.status === 'ACTIVE');
   const inv = inventorySummary(items.rows);
   const low = active.filter((i) => stockStatus(i) !== 'OK').sort((a, b) => (stockStatus(a) === 'OUT' ? -1 : 0) - (stockStatus(b) === 'OUT' ? -1 : 0) || a.name.localeCompare(b.name));
-  const deliveries = pending.rows.filter((s) => s.status === 'ACTIVE');
-  const lateDeliveries = deliveries.filter((s) => s.deliveryDate && s.deliveryDate < now);
-  const lateRestocks = restocks.rows.filter((r) => isOpenRestock(r) && r.expectedDate && r.expectedDate <= now);
+  const attention = attentionItems({ rows: rows.rows, items: items.rows, pending: pending.rows, restocks: restocks.rows }, now);
   const upcoming = [...groups.OVERDUE.rows, ...groups.TODAY.rows, ...groups.WEEK.rows].slice(0, 6);
   const recent = sales.rows.filter((s) => s.kind !== 'OPENING_BALANCE').sort((a, b) => (a.saleDate < b.saleDate ? 1 : a.saleDate > b.saleDate ? -1 : b.id.localeCompare(a.id))).slice(0, 6);
   const empty = !items.rows.length && !sales.rows.length;
@@ -130,7 +127,7 @@ export function DashboardPage({ adapter }) {
       <PageHeader title="Dashboard" description={`Today is ${formatDate(now)}. Revenue counts sales on their sale date; cash counts payments on the day they were received.`}
         actions={<div className="button-row">{perm.can('sales', 'add') && <Button variant="primary" icon="newSale" onClick={() => navigate('/sales/new')}>New sale</Button>}{perm.can('reports') && <Button icon="reports" onClick={() => navigate('/reports')}>Reports</Button>}</div>} />
       {error && <Banner tone="danger">{errorMessage(error)}</Banner>}
-      {!empty && perm.admin && <BackupReminder adapter={adapter} />}
+      {/* Phase 20 (D-087): the backup reminder moved into the notification bell (top bar). */}
       {empty && <EmptyState icon="dashboard" title="Nothing to show yet" >Add items and record sales (or load sample data under Settings → System) to see the dashboard filled in.</EmptyState>}
 
       <div className="stat-strip kpi-strip">
@@ -147,14 +144,8 @@ export function DashboardPage({ adapter }) {
       <div className="dash-grid">
         <Panel title="Needs attention">
           <div className="attention-list">
-            {groups.OVERDUE.rows.length > 0 && <Attention icon="collections" tone="danger" to="/collections/overdue">{groups.OVERDUE.rows.length} overdue installment(s) · {formatMoney(groups.OVERDUE.totalC)}</Attention>}
-            {groups.TODAY.rows.length > 0 && <Attention icon="collections" tone="warning" to="/collections/today">{groups.TODAY.rows.length} due today · {formatMoney(groups.TODAY.totalC)}</Attention>}
-            {inv.outCount > 0 && <Attention icon="items" tone="danger" to="/items">{inv.outCount} item(s) out of stock</Attention>}
-            {inv.lowCount > 0 && <Attention icon="items" tone="warning" to="/items">{inv.lowCount} item(s) low on stock</Attention>}
-            {lateDeliveries.length > 0 && <Attention icon="restocks" tone="warning" to="/sales">{lateDeliveries.length} delivery(ies) past their date</Attention>}
-            {deliveries.length > lateDeliveries.length && <Attention icon="restocks" tone="info" to="/sales">{deliveries.length - lateDeliveries.length} delivery(ies) pending</Attention>}
-            {lateRestocks.length > 0 && <Attention icon="receive" tone="info" to="/restocks">{lateRestocks.length} restock(s) expected by today</Attention>}
-            {!groups.OVERDUE.rows.length && !groups.TODAY.rows.length && !inv.outCount && !inv.lowCount && !deliveries.length && !lateRestocks.length && <p className="muted">All clear: nothing overdue, no low stock, no pending deliveries.</p>}
+            {attention.map((a) => <Attention key={a.id} icon={a.icon} tone={a.tone} to={a.to}>{a.text}</Attention>)}
+            {!attention.length && <p className="muted">All clear: nothing overdue, no low stock, no pending deliveries.</p>}
           </div>
         </Panel>
         <Panel title="Last 14 days"><RevenueCashChart series={dailySeries(sales.rows, payments.rows, now, 14)} /></Panel>

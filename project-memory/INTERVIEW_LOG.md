@@ -260,3 +260,13 @@ Finding shown to the user before asking: on the free Firebase (Spark) plan a bro
 | R16-Q22 | Form layout | **Own "Work details" group** | D-084 |
 | R16-Q23 | Position suggestions | **Yes** | D-084 |
 | R16-Q24 | List sub-text | **Company only** | D-084 |
+
+## Round 17 — Notification bell (2026-11-30)
+| ID | Question | Answer | Resulting decision |
+|---|---|---|---|
+| R17-Q1 | Keep "Needs attention" on the Dashboard too? | **Keep on Dashboard too** | D-088 |
+| R17-Q2 | Which of today's items in the bell | **Payments due today, promised payments today, deliveries + restocks today, calendar events today** | D-089 |
+| R17-Q3 | Remove the backup notice from which pages | **Dashboard only** (Backup page keeps it) | D-088 |
+| R17-Q4 | Delivery | **Full release now** (Phase 20, 0.15.0) | — |
+| R17-Q5 | (user screenshot, mid-build) Reports aging toolbar | "Search" label left, then the box, then "As of …", in one line; same on the other report with this layout | D-090 |
+| R17-Q6 | (user, mid-build) Show the current version | Bottom of the sidebar; after all menu items when it scrolls, otherwise at the very bottom | D-091 |

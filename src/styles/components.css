@@ -35,6 +35,12 @@
 .form-section { border: 1px solid var(--border); border-radius: var(--radius-panel); padding: var(--sp-3) var(--sp-4) var(--sp-4); margin: 0; min-width: 0; display: grid; gap: var(--sp-3); }
 .form-section legend { font-weight: 600; padding: 0 var(--sp-1); }
 .form-section p { margin: 0; }
+/* Reports without a period: "Search [box] As of …" on one line (wraps on phones). */
+.inline-search { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2) var(--sp-3); min-width: 0; flex: 1 1 auto; }
+.inline-search-label { font-weight: 500; }
+.inline-search .inline-search-input { width: 320px; max-width: 100%; }
+.inline-search-asof { white-space: nowrap; }
+@media (max-width: 767px) { .inline-search .inline-search-input { flex: 1 1 180px; width: auto; } }
 .detail-lines { display: flex; flex-direction: column; gap: 2px; }
 .field { display: grid; gap: 6px; align-content: start; }
 .field-label { font-size: var(--fs-small); font-weight: 500; color: var(--text); }

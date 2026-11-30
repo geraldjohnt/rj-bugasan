@@ -8,6 +8,7 @@ import { usePrefs } from './prefs.jsx';
 import { useOnline } from './useOnline.js';
 import { ChangePasswordDialog } from '../auth/AuthPages.jsx';
 import { useToast } from '../components/Toast.jsx';
+import { NotificationBell } from './NotificationBell.jsx';
 
 function Sidebar({ path, collapsed, onNavigate }) {
   const active = activeNavItem(path);
@@ -29,6 +30,10 @@ function Sidebar({ path, collapsed, onNavigate }) {
           ))}
         </div>
       ))}
+      {/* Phase 20 (D-091): app version, last in the menu; pushed to the bottom when the menu does not fill the sidebar. */}
+      <div className="sidebar-version" title={`Version ${__APP_VERSION__}`}>
+        <span className="sidebar-version-label">Version </span>{__APP_VERSION__}
+      </div>
     </nav>
   );
 }
@@ -68,7 +73,7 @@ function UserMenu() {
   );
 }
 
-export function Shell({ path, demo, businessName, children }) {
+export function Shell({ path, adapter, demo, businessName, children }) {
   const brand = String(businessName || '').trim() || 'RJ Inventory & Sales';
   const { prefs, update } = usePrefs();
   const online = useOnline();
@@ -94,6 +99,7 @@ export function Shell({ path, demo, businessName, children }) {
           <span className={`net-status ${online ? 'is-online' : 'is-offline'}`} role="status">
             <Icon name={online ? 'online' : 'offline'} size={16} />{online ? 'Online' : 'Offline'}
           </span>
+          {adapter && <NotificationBell adapter={adapter} path={path} />}
           <UserMenu />
         </header>
         {demo && <div className="app-banner app-banner-info" role="status"><Icon name="info" size={16} />Demo data — Firebase is not configured. Nothing is saved to the cloud.</div>}
