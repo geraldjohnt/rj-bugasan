@@ -115,7 +115,7 @@ await step('New restock from the supplier page: two lines, live total; saving do
   await pick(lineItem(2), 'Malagkit per KG');
   await lineQty(2).fill('12.5');
   await page.waitForSelector('.footer-total:has-text("₱12,812.50")'); // 4 × 3,000 + 12.5 × 65
-  await page.fill('input[type="date"] >> nth=1', '2026-12-01');
+  await page.fill('input[type="date"] >> nth=1', new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10)); // expected date: after the order date (today)
   await page.click('button:has-text("Save order")');
   await page.waitForSelector('h1:has-text("RS-")');
   rs = (await page.locator('h1').innerText()).match(/RS-\d{4}-\d{5}/)[0];

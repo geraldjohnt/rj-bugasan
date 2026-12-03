@@ -106,3 +106,10 @@
 - Sidebar: app version at the bottom (after the menu when it scrolls).
 - Sample data: a calendar event on the load day. Guide updated. Tests: unit 187, E2E phase20 11 steps; system E2E checks the backup reminder in the bell.
 - **Release 0.15.0:** `npm run release` + `npm run verify:release` passed; PR created and merged. No APK (not asked).
+
+## 2026-12-03 (session 19) — editable received date
+- **Restocks:** Receive goods accepts any date up to today, also before the order date (the order date moves back). Edit delivery has a **Date received** field: the batch moves to its oldest-first place and the delivery's expenses follow the new date (D-092).
+- Firestore rules: a received order may change its order date; a Restock expense may change its date. Owner re-publishes rules (KI-046).
+- Fixed two tests that depended on the real date: `tests/services/promises.test.js` passes its own "today"; `tests/e2e/restocks.e2e.js` uses an expected date 7 days after today instead of 2026-12-01.
+- Tests: unit 191, rules 72, E2E restockExpenses 10 steps.
+- **Release 0.15.1:** `npm run release` + `npm run verify:release`; PR created and merged. No APK (not asked).

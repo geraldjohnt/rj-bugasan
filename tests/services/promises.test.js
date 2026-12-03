@@ -122,5 +122,5 @@ test('voiding the payment removes the promise it created; cannot add a promise t
   assert.deepEqual(r1.promises, []);
   assert.equal(r1.paidC, 0);
   await pay(db, saleId, 250000);
-  await assert.rejects(addPromise(db, actor, saleId, { rowId: r1.id, date: '2026-11-30' }), { code: 'NOT_OPEN' });
+  await assert.rejects(addPromise(db, actor, saleId, { rowId: r1.id, date: '2026-11-30' }, TODAY), { code: 'NOT_OPEN' });
 });

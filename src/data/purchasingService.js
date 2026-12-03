@@ -15,7 +15,7 @@ import {
   RESTOCK_STATUS as RS, RESTOCK_PREFIX, RESTOCK_STATUS_LABELS, isOpenRestock, planReceipt, statusFromLines, restockTotalC, remainingH,
   RESTOCK_EXPENSE_CATEGORY, isRestockExpense, checkExpenseLines, planReceiptEdit, checkCreditPrice, itemExpenseNote,
 } from '../domain/purchasing.js';
-import { takenCostC, avgUnitCostC, batchesOf } from '../domain/batches.js';
+import { takenCostC, avgUnitCostC, batchesOf, redateBatch } from '../domain/batches.js';
 import { lineCostOf } from '../domain/reports.js';
 import { logWrite } from './activityLog.js';
 import { assertOnline, coverItemsIn, supplierCodeIn } from './inventoryService.js';
@@ -213,7 +213,7 @@ export async function receiveRestock(adapter, actor, id, input) {
     }
     for (const e of expenseLines) tx.set('expenses', e.expenseId, restockExpenseDoc(adapter, actor, { restockId: id, batchId, date: input.date, name: e.name, amountC: e.amountC }));
     const receipts = [...(r.receipts || []), { date: input.date, batchId, lines: receiptLines, expenses: expenseLines, by: actor.uid, byName: actor.displayName || '', at: new Date().toISOString() }];
-    tx.update('restocks', id, { lines: plan.lines, receipts, status: plan.status, ...stamp(adapter, actor) });
+    tx.update('restocks', id, { lines: plan.lines, receipts, status: plan.status, ...(plan.orderDate !== r.orderDate ? { orderDate: plan.orderDate } : {}), ...stamp(adapter, actor) });
     const itemExpenses = receiptLines.filter((l) => l.expenseC);
     const expensesC = expenseLines.reduce((a, e) => a + e.amountC, 0) + itemExpenses.reduce((a, l) => a + l.expenseC, 0);
     const costText = [
@@ -241,6 +241,9 @@ const restockExpenseDoc = (adapter, actor, { restockId, batchId, date, name, amo
  * A new unit cost changes the batch still in stock and the cost recorded on ACTIVE sale lines that took stock from that
  * batch (their profit changes). A new price changes the batch still in stock. Linked expenses are updated in place;
  * removed lines are voided; new lines are created (D-062). Returns { changed, salesUpdated }.
+ * D-092: input.date corrects the received date: the batch moves to its place (oldest first) in each item, the linked
+ * expenses get the new date, and the order date moves back when the new date is before it. Stock movements are
+ * immutable (BR-011) and keep the date they were written with; the activity log records the correction.
  */
 export async function editReceipt(adapter, actor, id, batchId, input) {
   assertOnline();
@@ -257,6 +260,13 @@ export async function editReceipt(adapter, actor, id, batchId, input) {
     const costChanged = new Map(plan.changes.filter((c) => c.costFrom !== c.costTo).map((c) => [c.itemId, c]));
     const items = {};
     for (const c of plan.changes) items[c.itemId] = await readDoc(tx, 'items', c.itemId, `${c.itemName} no longer exists.`);
+    if (plan.dateChange) {
+      for (const l of plan.receipt.lines) {
+        if (items[l.itemId]) continue;
+        const d = await tx.get('items', l.itemId);
+        if (d.exists) items[l.itemId] = { id: l.itemId, ...d.data };
+      }
+    }
     const creditChanges = [];
     for (const l of input.lines || []) {
       const rl = plan.receipt.lines.find((x) => x.itemId === l.itemId);
@@ -279,7 +289,14 @@ export async function editReceipt(adapter, actor, id, batchId, input) {
       const d = await tx.get('expenses', e.expenseId);
       if (d.exists) linked[e.expenseId] = { id: e.expenseId, ...d.data };
     }
-    const nothing = !plan.changes.length && !plan.expenseOps.create.length && !plan.expenseOps.update.length && !plan.expenseOps.void.length
+    // D-092: every expense still linked to this delivery follows its date.
+    const dated = plan.dateChange ? [...new Set([...(plan.receipt.expenses || []), ...plan.receipt.lines].map((e) => e.expenseId).filter(Boolean))] : [];
+    for (const eid of dated) {
+      if (linked[eid]) continue;
+      const d = await tx.get('expenses', eid);
+      if (d.exists) linked[eid] = { id: eid, ...d.data };
+    }
+    const nothing = !plan.dateChange && !plan.changes.length && !plan.expenseOps.create.length && !plan.expenseOps.update.length && !plan.expenseOps.void.length
       && !ie.create.length && !ie.update.length && !ie.void.length && !creditChanges.length;
     if (nothing) return { changed: false, salesUpdated: 0 };
 
@@ -291,6 +308,16 @@ export async function editReceipt(adapter, actor, id, batchId, input) {
         itemPatches[item.id] = { batches: batchesOf(item).map((b) => (b.id === batchId ? { ...b, unitCostC: c.costTo, priceC: c.priceTo } : b)) };
       }
     }
+    if (plan.dateChange) {
+      for (const l of plan.receipt.lines) {
+        const item = items[l.itemId];
+        if (!item) continue;
+        const cur = itemPatches[item.id] ? itemPatches[item.id].batches : batchesOf(item);
+        const bid = l.batchId || batchId;
+        if (!cur.some((b) => b.id === bid)) continue;
+        itemPatches[item.id] = { ...(itemPatches[item.id] || {}), batches: redateBatch({ ...item, batches: cur }, bid, plan.dateChange.to) };
+      }
+    }
     for (const c of creditChanges) itemPatches[c.itemId] = { ...(itemPatches[c.itemId] || {}), installmentPriceC: c.to };
     for (const [iid, patch] of Object.entries(itemPatches)) tx.update('items', iid, { ...patch, ...stamp(adapter, actor) });
     // D-065: the lines' own expenses.
@@ -300,9 +327,11 @@ export async function editReceipt(adapter, actor, id, batchId, input) {
       tx.set('expenses', eid, restockExpenseDoc(adapter, actor, { restockId: id, batchId, date: plan.receipt.date, name: itemExpenseNote(c.itemName), amountC: c.amountC, itemId: c.itemId }));
       const rl = receiptLines.find((x) => x.itemId === c.itemId); if (rl) rl.expenseId = eid;
     }
+    const expPatch = {};
+    const patchExp = (eid, patch) => { expPatch[eid] = { ...(expPatch[eid] || {}), ...patch }; };
     for (const u of ie.update) {
       const cur = u.expenseId && linked[u.expenseId];
-      if (cur && cur.status === 'ACTIVE') tx.update('expenses', u.expenseId, { amountC: u.to, ...stamp(adapter, actor) });
+      if (cur && cur.status === 'ACTIVE') patchExp(u.expenseId, { amountC: u.to });
     }
     for (const v of ie.void) {
       const cur = v.expenseId && linked[v.expenseId];
@@ -332,16 +361,24 @@ export async function editReceipt(adapter, actor, id, batchId, input) {
     }
     for (const u of plan.expenseOps.update) {
       const cur = linked[u.expenseId];
-      if (cur && cur.status === 'ACTIVE') tx.update('expenses', u.expenseId, { amountC: u.to.amountC, note: u.to.name, ...stamp(adapter, actor) });
+      if (cur && cur.status === 'ACTIVE') patchExp(u.expenseId, { amountC: u.to.amountC, note: u.to.name });
     }
+    const voided = new Set();
     for (const v of plan.expenseOps.void) {
       const cur = v.expenseId && linked[v.expenseId];
-      if (cur && cur.status === 'ACTIVE') tx.update('expenses', v.expenseId, { status: 'VOIDED', void: { reason: `Removed from restock ${id} (${batchId})`, at: new Date().toISOString(), by: actor.uid }, ...stamp(adapter, actor) });
+      if (cur && cur.status === 'ACTIVE') { voided.add(v.expenseId); tx.update('expenses', v.expenseId, { status: 'VOIDED', void: { reason: `Removed from restock ${id} (${batchId})`, at: new Date().toISOString(), by: actor.uid }, ...stamp(adapter, actor) }); }
     }
+    for (const v of ie.void) if (v.expenseId) voided.add(v.expenseId);
+    for (const eid of dated) {
+      const cur = linked[eid];
+      if (cur && cur.status === 'ACTIVE' && !voided.has(eid) && cur.date !== plan.dateChange.to) patchExp(eid, { date: plan.dateChange.to });
+    }
+    for (const [eid, patch] of Object.entries(expPatch)) tx.update('expenses', eid, { ...patch, ...stamp(adapter, actor) });
     const receipts = r.receipts.map((x, i) => (i === plan.index ? { ...plan.receipt, lines: receiptLines, expenses, edited: { at: new Date().toISOString(), by: actor.uid, byName: actor.displayName || '' } } : x));
-    tx.update('restocks', id, { receipts, ...stamp(adapter, actor) });
+    tx.update('restocks', id, { receipts, ...(plan.orderDate !== r.orderDate ? { orderDate: plan.orderDate } : {}), ...stamp(adapter, actor) });
 
     const parts = [
+      ...(plan.dateChange ? [`received date ${plan.dateChange.from} → ${plan.dateChange.to}` + (plan.orderDate !== r.orderDate ? ` (order date ${r.orderDate} → ${plan.orderDate})` : '')] : []),
       ...plan.changes.map((c) => `${c.itemName}` + (c.costFrom !== c.costTo ? ` cost ${formatMoney(c.costFrom)} → ${formatMoney(c.costTo)}` : '') + (c.priceFrom !== c.priceTo ? ` price ${formatMoney(c.priceFrom)} → ${formatMoney(c.priceTo)}` : '')),
       ...plan.expenseOps.create.map((e) => `added ${e.name} ${formatMoney(e.amountC)}`),
       ...plan.expenseOps.update.map((u) => `${u.from.name} ${formatMoney(u.from.amountC)} → ${u.to.name !== u.from.name ? `${u.to.name} ` : ''}${formatMoney(u.to.amountC)}`),
@@ -354,7 +391,7 @@ export async function editReceipt(adapter, actor, id, batchId, input) {
     logWrite(tx, adapter, actor, {
       action: 'RESTOCK_RECEIPT_EDIT', entityType: 'restock', entityId: id,
       summary: `Edited delivery ${batchId} of ${id}: ${parts.join('; ')}` + (salesUpdated ? ` (cost updated on ${salesUpdated} sale${salesUpdated === 1 ? '' : 's'})` : ''),
-      changes: { batchId, lines: plan.changes, expenses: { created: plan.expenseOps.create, updated: plan.expenseOps.update, voided: plan.expenseOps.void }, itemExpenses: ie, creditChanges, salesUpdated },
+      changes: { batchId, ...(plan.dateChange ? { date: plan.dateChange } : {}), ...(plan.orderDate !== r.orderDate ? { orderDate: { from: r.orderDate, to: plan.orderDate } } : {}), lines: plan.changes, expenses: { created: plan.expenseOps.create, updated: plan.expenseOps.update, voided: plan.expenseOps.void }, itemExpenses: ie, creditChanges, salesUpdated },
     });
     return { changed: true, salesUpdated };
   });

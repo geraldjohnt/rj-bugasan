@@ -108,12 +108,14 @@ export function statusFromLines(lines) {
 /**
  * Plan a receipt (BR-061). input: { date, lines: [{ itemId, qtyH, unitCostC, priceC }] }. Lines with qtyH 0 are skipped.
  * priceC: the cash selling price of this batch (D-050); when missing the caller uses the item's default price.
- * Returns { receiptLines, lines (updated order lines), status, valueC }.
+ * D-092: the date may be any past date (old deliveries entered late); a date before the order date moves the order
+ * date back to it. input.today (optional) rejects future dates.
+ * Returns { receiptLines, lines (updated order lines), status, valueC, orderDate }.
  */
 export function planReceipt(restock, input) {
   if (!isOpenRestock(restock)) throw new DomainError('RESTOCK_CLOSED', `This order is ${RESTOCK_STATUS_LABELS[restock.status].toLowerCase()}; nothing more can be received.`);
   if (!isValidDate(input.date)) throw new DomainError('INVALID_DATE', 'Enter a valid receiving date.');
-  if (compareDates(input.date, restock.orderDate) < 0) throw new DomainError('INVALID_DATE', 'The receiving date cannot be before the order date.');
+  if (input.today && compareDates(input.date, input.today) > 0) throw new DomainError('INVALID_DATE', 'The receiving date cannot be in the future.');
   const byItem = new Map(restock.lines.map((l) => [l.itemId, l]));
   const receiptLines = [];
   for (const r of input.lines || []) {
@@ -135,7 +137,8 @@ export function planReceipt(restock, input) {
   if (!receiptLines.length) throw new DomainError('NOTHING_RECEIVED', 'Enter at least one received quantity.');
   const got = new Map(receiptLines.map((l) => [l.itemId, l]));
   const lines = restock.lines.map((l) => (got.has(l.itemId) ? { ...l, qtyReceivedH: (l.qtyReceivedH || 0) + got.get(l.itemId).qtyH } : l));
-  return { receiptLines, lines, status: statusFromLines(lines), valueC: receiptLines.reduce((s, l) => s + lineCost(l.qtyH, l.unitCostC), 0) };
+  const orderDate = compareDates(input.date, restock.orderDate) < 0 ? input.date : restock.orderDate;
+  return { receiptLines, lines, status: statusFromLines(lines), valueC: receiptLines.reduce((s, l) => s + lineCost(l.qtyH, l.unitCostC), 0), orderDate };
 }
 
 /** D-065: the per-item expense of a receipt line (total for the line); 0 / empty = none. */
@@ -278,12 +281,22 @@ export function expenseNameSuggestions(expenses) {
  * expenseOps: { create: [line], update: [{ expenseId, from, to }], void: [line] },
  * itemExpenseOps (D-065): { create: [{ itemId, itemName, amountC }], update: [{ itemId, expenseId, from, to }], void: [{ itemId, expenseId, amountC }] } }.
  * When a line's expenseC is undefined its own expense is left as it is.
+ * D-092: input.date (optional) corrects the received date → dateChange { from, to } (null when unchanged) and orderDate
+ * (moved back when the new date is before it). input.today (optional) rejects future dates.
  */
 export function planReceiptEdit(restock, batchId, input) {
   const receipts = restock.receipts || [];
   const index = receipts.findIndex((r) => r.batchId === batchId);
   if (index < 0) throw new DomainError('RECEIPT_MISSING', `Delivery ${batchId} is not on ${restock.id || 'this order'}.`);
   const old = receipts[index];
+  let dateChange = null;
+  if (input.date !== undefined && input.date !== null && input.date !== old.date) {
+    if (!isValidDate(input.date)) throw new DomainError('INVALID_DATE', 'Enter a valid receiving date.');
+    if (input.today && compareDates(input.date, input.today) > 0) throw new DomainError('INVALID_DATE', 'The receiving date cannot be in the future.');
+    dateChange = { from: old.date, to: input.date };
+  }
+  const date = dateChange ? dateChange.to : old.date;
+  const orderDate = compareDates(date, restock.orderDate) < 0 ? date : restock.orderDate;
   const byItem = new Map((input.lines || []).map((l) => [l.itemId, l]));
   const changes = [];
   const itemExpenseOps = { create: [], update: [], void: [] };
@@ -320,5 +333,5 @@ export function planReceiptEdit(restock, batchId, input) {
   }
   const keep = new Set(next.filter((e) => e.expenseId).map((e) => e.expenseId));
   const voids = prev.filter((e) => !e.expenseId || !keep.has(e.expenseId));
-  return { index, receipt: { ...old, lines }, expenses: next, changes, expenseOps: { create, update, void: voids }, itemExpenseOps };
+  return { index, receipt: { ...old, date, lines }, expenses: next, changes, expenseOps: { create, update, void: voids }, itemExpenseOps, dateChange, orderDate };
 }

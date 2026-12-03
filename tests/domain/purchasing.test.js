@@ -64,7 +64,11 @@ test('receipt plan: partial then full; over-receive rejected; status follows (BR
   assert.throws(() => planReceipt(r2, { date: '2026-11-13', lines: [{ itemId: 's', qtyH: 500, unitCostC: 1 }] }), { code: 'OVER_RECEIVE' });
   assert.throws(() => planReceipt(r2, { date: '2026-11-13', lines: [{ itemId: 's', qtyH: 150, unitCostC: 1 }] }), { code: 'INVALID_QTY' });
   assert.throws(() => planReceipt(r2, { date: '2026-11-13', lines: [{ itemId: 's', qtyH: 0, unitCostC: 1 }] }), { code: 'NOTHING_RECEIVED' });
-  assert.throws(() => planReceipt(r2, { date: '2026-11-01', lines: [{ itemId: 's', qtyH: 100, unitCostC: 1 }] }), { code: 'INVALID_DATE' });
+  // D-092: an older delivery entered late may be dated before the order; the order date moves back to it.
+  assert.equal(planReceipt(r2, { date: '2026-11-01', lines: [{ itemId: 's', qtyH: 100, unitCostC: 1 }] }).orderDate, '2026-11-01');
+  assert.equal(p1.orderDate, r.orderDate);
+  assert.throws(() => planReceipt(r2, { date: '2026-11-20', today: '2026-11-19', lines: [{ itemId: 's', qtyH: 100, unitCostC: 1 }] }), { code: 'INVALID_DATE' });
+  assert.throws(() => planReceipt(r2, { date: 'nope', lines: [{ itemId: 's', qtyH: 100, unitCostC: 1 }] }), { code: 'INVALID_DATE' });
   const p2 = planReceipt(r2, { date: '2026-11-14', lines: [{ itemId: 's', qtyH: 400, unitCostC: 290000 }, { itemId: 'k', qtyH: 2550, unitCostC: 5800 }] });
   assert.equal(p2.status, 'RECEIVED');
   assert.throws(() => planReceipt({ ...r2, status: 'RECEIVED', lines: p2.lines }, { date: '2026-11-15', lines: [{ itemId: 's', qtyH: 100, unitCostC: 1 }] }), { code: 'RESTOCK_CLOSED' });

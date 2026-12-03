@@ -142,6 +142,22 @@ export function addBatch(item, batch) {
   return { batches, id };
 }
 
+/**
+ * Change the date of a batch (a delivery's received date was corrected) and move it to its place in the oldest-first
+ * order. Old stock (source OLD) that sat ahead of it stays ahead: its date is moved back with it when needed.
+ * Returns the new batches array (unchanged copy when the batch is not open any more).
+ */
+export function redateBatch(item, batchId, date) {
+  if (!isValidDate(date)) throw new DomainError('INVALID_DATE', 'Enter a valid date.');
+  const batches = batchesOf(item).map((b) => ({ ...b }));
+  const i = batches.findIndex((b) => b.id === batchId);
+  if (i < 0) return batches;
+  const [b] = batches.splice(i, 1);
+  for (let k = 0; k < i; k++) if (batches[k].source === BATCH_SOURCE.OLD && compareDates(batches[k].date, date) > 0) batches[k].date = date;
+  insertOrdered(batches, { ...b, date });
+  return batches;
+}
+
 /** Put a taken allocation back (sale cancelled): into the same batch if still open, otherwise the batch comes back. */
 export function returnToBatches(item, taken) {
   let cur = { ...item, batches: batchesOf(item) };

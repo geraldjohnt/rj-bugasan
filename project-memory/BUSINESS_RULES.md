@@ -59,7 +59,7 @@
 
 ## 6. Restocking, suppliers, expenses
 - BR-060 Restock status: ORDERED → PARTIALLY_RECEIVED → RECEIVED, or CANCELLED (only if nothing received). Stock increases only on receipt.
-- BR-061 Each receipt records date and received quantities per line (≤ remaining ordered; owner may edit the order line first). Each received line creates a RESTOCK_RECEIPT movement.
+- BR-061 Each receipt records date and received quantities per line (≤ remaining ordered; owner may edit the order line first). Each received line creates a RESTOCK_RECEIPT movement. The received date may be any date up to today and can be corrected later in Edit delivery; a date before the order date moves the order date back (D-092).
 - BR-062 If received unit cost differs from item cost, a pre-checked "Update item cost" option is shown (RQ-033).
 - BR-062a (D-056, supersedes BR-062's wording) Receiving asks the cash selling price of each line too; "Make these the item's default cost and price" is pre-checked when either differs from the item defaults.
 - BR-063 Expenses: date, category (Delivery/Fuel, Rent, Wages, Utilities, Supplies, Other), amount, note (required for Other — D-039). Corrected by voiding, not deleting.
