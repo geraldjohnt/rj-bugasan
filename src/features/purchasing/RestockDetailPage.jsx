@@ -20,7 +20,7 @@ import { formatQty, parseQty, qtyToPlain } from '../../domain/quantity.js';
 import { formatDate, today } from '../../domain/dates.js';
 import { unitLabel } from '../../domain/inventory.js';
 import { lineCost } from '../../domain/saleTotals.js';
-import { remainingH, isOpenRestock, receivedValueC, costDiffers, planReceipt, parseExpenseLines, expenseBreakdown, receiptExpensesC, restockExpensesC } from '../../domain/purchasing.js';
+import { remainingH, isOpenRestock, receivedValueC, costDiffers, planReceipt, parseExpenseLines, expenseBreakdown, receiptExpensesC, restockExpensesC, restockItemExpensesC } from '../../domain/purchasing.js';
 import { RestockStatusBadge, ExpenseLinesEditor, expenseRowsFrom } from './PurchasingParts.jsx';
 
 /** D-061: "Cost incl. expenses ₱2,540 / sack · Profit ₱260 / sack" under a line (shown only, not stored). */
@@ -89,7 +89,7 @@ function ReceiveDialog({ open, onClose, adapter, restock, itemsById }) {
     setBusy(true); setErr(null);
     try {
       const r = await receiveRestock(adapter, actorOf(auth.user), restock.id, input);
-      toast({ message: (r.status === 'RECEIVED' ? `Received as batch ${r.batchId}. ${restock.id} is complete.` : `Received ${formatMoney(r.valueC)} as batch ${r.batchId}. The rest is still to come.`) + (r.expensesC ? ` Expenses of ${formatMoney(r.expensesC)} recorded.` : '') });
+      toast({ message: (r.status === 'RECEIVED' ? `Received as batch ${r.batchId}. ${restock.id} is complete.` : `Received ${formatMoney(r.valueC)} as batch ${r.batchId}. The rest is still to come.`) + (r.expensesC ? ` Expenses of ${formatMoney(r.expensesC)} recorded on the Expenses page.` : '') });
       onClose();
     } catch (x) { setErr(errorMessage(x)); }
     setBusy(false);
@@ -99,7 +99,7 @@ function ReceiveDialog({ open, onClose, adapter, restock, itemsById }) {
       footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" type="submit" form="receive-form" icon="receive" loading={busy} disabled={!online}>Receive and add to stock</Button></>}>
       <form id="receive-form" onSubmit={submit} noValidate className="form-stack">
         {err && <Banner tone="danger">{err}</Banner>}
-        <p className="muted">Enter what actually arrived, its cost, its own expense (total for the line, e.g. unloading), its cash price and its credit price. Leave 0 for items that did not come yet. This delivery becomes one batch (number given on saving); older batches are sold first. Other expenses of the whole delivery go below and are split by value.</p>
+        <p className="muted">Enter what actually arrived, its cost, its own expense (total for the line, e.g. unloading), its cash price and its credit price. Leave 0 for items that did not come yet. This delivery becomes one batch (number given on saving); older batches are sold first. Other expenses of the whole delivery go below, are split by value and are recorded on the Expenses page; an item's own expense only counts in its cost per unit here.</p>
         <TextField label="Date received" type="date" required value={date} max={today()} onChange={(e) => { setDate(e.target.value); setErr(null); }} className="receive-date"
           help={date && date < restock.orderDate ? `Before the order date (${formatDate(restock.orderDate)}); the order date will move back to this date.` : 'Change it when entering an older delivery.'} />
         <div className="list-rows">
@@ -129,7 +129,7 @@ function ReceiveDialog({ open, onClose, adapter, restock, itemsById }) {
         <ExpenseLinesEditor adapter={adapter} rows={expRows} setRows={(f) => { setExpRows(f); setExpErrs({}); }} errors={expErrs} />
         <div className="summary-box">
           <div className="row"><span>Value received</span><strong>{formatMoney(totalC)}</strong></div>
-          {itemExpC > 0 && <div className="row"><span>Item expenses</span><strong>{formatMoney(itemExpC)}</strong></div>}
+          {itemExpC > 0 && <div className="row"><span>Item expenses (not on the Expenses page)</span><strong>{formatMoney(itemExpC)}</strong></div>}
           {exp.totalC > 0 && <div className="row"><span>Other expenses (split by value)</span><strong>{formatMoney(exp.totalC)}</strong></div>}
           {(itemExpC + exp.totalC) > 0 && <div className="row"><span>Total incl. expenses</span><strong>{formatMoney(totalC + itemExpC + exp.totalC)}</strong></div>}
         </div>
@@ -192,7 +192,7 @@ function EditReceiptDialog({ open, onClose, adapter, restock, receipt, itemsById
       <form id="edit-receipt-form" onSubmit={submit} noValidate className="form-stack">
         {err && <Banner tone="danger">{err}</Banner>}
         <TextField label="Date received" type="date" required value={date} max={today()} onChange={(e) => { setDate(e.target.value); setErr(null); }} className="receive-date"
-          help={date && date !== receipt.date ? `Was ${formatDate(receipt.date)}.` + (date < restock.orderDate ? ` The order date (${formatDate(restock.orderDate)}) will move back to this date.` : '') + ' The batch and its expenses move to this date.' : null} />
+          help={date && date !== receipt.date ? `Was ${formatDate(receipt.date)}.` + (date < restock.orderDate ? ` The order date (${formatDate(restock.orderDate)}) will move back to this date.` : '') + ' The batch and its other expenses move to this date.' : null} />
         <p className="muted">Quantities cannot change here (use a stock adjustment). A new cost also changes the profit of sales already made from this batch; a new price applies to the stock still in this batch.</p>
         <div className="list-rows">
           {parsed.map((p, i) => (
@@ -212,7 +212,7 @@ function EditReceiptDialog({ open, onClose, adapter, restock, receipt, itemsById
         {costChanged && <Banner tone="info">Profit on sales already made from batch {receipt.batchId} will be recalculated with the new cost.</Banner>}
         <div className="summary-box">
           <div className="row"><span>Value received</span><strong>{formatMoney(valueC)}</strong></div>
-          {itemExpC > 0 && <div className="row"><span>Item expenses</span><strong>{formatMoney(itemExpC)}</strong></div>}
+          {itemExpC > 0 && <div className="row"><span>Item expenses (not on the Expenses page)</span><strong>{formatMoney(itemExpC)}</strong></div>}
           <div className="row"><span>Other expenses</span><strong>{formatMoney(exp.totalC)}</strong></div>
         </div>
       </form>
@@ -274,7 +274,7 @@ export function RestockDetailPage({ adapter, id }) {
     { key: 'batch', header: 'Batch', render: (rc) => rc.batchId || '—' },
     { key: 'lines', header: 'Received', className: 'wrap', render: (rc) => rc.lines.map((l) => `${formatQty(l.qtyH, l.unit)} ${l.itemName}${itemsById[l.itemId] && itemsById[l.itemId].sku ? ` [${itemsById[l.itemId].sku}]` : ''} @ ${formatMoney(l.unitCostC)}` + (Number.isInteger(l.priceC) ? ` (sells ${formatMoney(l.priceC)})` : '')).join(', ') },
     { key: 'expenses', header: 'Expenses', className: 'wrap', render: (rc) => ((rc.expenses || []).length || rc.lines.some((l) => l.expenseC)
-      ? <>{[...rc.lines.filter((l) => l.expenseC).map((l) => `${l.itemName} ${formatMoney(l.expenseC)}`), ...(rc.expenses || []).map((x) => `${x.name} ${formatMoney(x.amountC)}`)].join(', ')}<span className="cell-sub">Total {formatMoney(receiptExpensesC(rc))}</span></>
+      ? <>{[...rc.lines.filter((l) => l.expenseC).map((l) => `${l.itemName} ${formatMoney(l.expenseC)} (item)`), ...(rc.expenses || []).map((x) => `${x.name} ${formatMoney(x.amountC)}`)].join(', ')}<span className="cell-sub">Total {formatMoney(receiptExpensesC(rc))}</span></>
       : <span className="muted">—</span>) },
     { key: 'by', header: 'By', render: (rc) => <>{rc.byName || '—'}{rc.edited && <span className="cell-sub">Edited {formatDate(rc.edited.at.slice(0, 10))}</span>}</> },
     { key: 'value', header: 'Value', align: 'right', render: (rc) => formatMoney(rc.lines.reduce((s, l) => s + lineCost(l.qtyH, l.unitCostC), 0)) },
@@ -298,7 +298,7 @@ export function RestockDetailPage({ adapter, id }) {
       <div className="stat-strip">
         <div className="stat"><div className="stat-label">Order total</div><div className="stat-value">{formatMoney(r.totalCostC)}</div></div>
         <div className="stat"><div className="stat-label">Received value</div><div className="stat-value">{formatMoney(receivedValueC(r))}</div></div>
-        <div className="stat"><div className="stat-label">Expenses</div><div className="stat-value">{formatMoney(restockExpensesC(r))}</div><div className="stat-sub">on the Expenses page</div></div>
+        <div className="stat"><div className="stat-label">Expenses</div><div className="stat-value">{formatMoney(restockExpensesC(r))}</div><div className="stat-sub">on the Expenses page{restockItemExpensesC(r) ? ` · item expenses ${formatMoney(restockItemExpensesC(r))} not included` : ''}</div></div>
         <div className="stat"><div className="stat-label">Deliveries</div><div className="stat-value">{receipts.length}</div></div>
       </div>
       <Panel title="Order" flush><DataTable caption="Order lines" columns={lineCols} rows={r.lines.map((l) => ({ ...l, id: l.itemId }))} /></Panel>

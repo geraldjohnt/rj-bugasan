@@ -76,6 +76,10 @@ Do steps 1–3 in one sitting: until the owner exists, the first person to compl
 7. **Check on the store PC** (Edge/Chrome/Firefox): sign in, one sale, one receipt print, one CSV export, one backup download (KI-009, KI-015, KI-019, KI-021).
 8. Hand the client the `/dist` folder (zip) or the GitHub Pages link, plus `guide.html` (also in the app's user menu → User guide).
 
+## D-093 — item expenses stay on the restock (owner)
+1. Re-publish the rules: `npm run deploy:rules` (or paste `firebase/firestore.rules` in the console and Publish).
+2. On the Expenses page, filter Category = Restock: rows marked "item expense" were saved by older versions. Void the ones you no longer want counted in net profit.
+
 ## 0.15.1 — editable received date (owner)
 1. Re-publish the rules once this is released: `npm run deploy:rules` (or paste `firebase/firestore.rules` into Firestore → Rules → Publish). No new indexes. Without this, changing the date of a fully received delivery is refused (KI-046).
 2. Open a restock received today by mistake → Deliveries received → **Edit** → set **Date received** → Save. Check the order date, the item's Batches and the Expenses page.

@@ -483,11 +483,12 @@ service cloud.firestore {
         && optString(request.resource.data.note)
         && request.resource.data.status == 'ACTIVE' && request.resource.data.void == null
         && request.resource.data.createdBy == request.auth.uid;
-      allow update: if (resource.data.category == 'Restock' ? can('restocks', 'edit') : can('expenses', 'delete')) && resource.data.status == 'ACTIVE'
+      // D-093: an item's own Restock expense written before D-093 (has itemId) is voided on the Expenses page.
+      allow update: if (resource.data.category == 'Restock' && !('itemId' in resource.data) ? can('restocks', 'edit') : can('expenses', 'delete')) && resource.data.status == 'ACTIVE'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'void', 'updatedAt', 'updatedBy'])
         && request.resource.data.status == 'VOIDED'
         && request.resource.data.void.reason is string && request.resource.data.void.reason.size() > 0;
-      allow update: if can('restocks', 'edit') && resource.data.status == 'ACTIVE' && resource.data.category == 'Restock'
+      allow update: if can('restocks', 'edit') && resource.data.status == 'ACTIVE' && resource.data.category == 'Restock' && !('itemId' in resource.data)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['amountC', 'note', 'date', 'updatedAt', 'updatedBy'])   // D-092: date follows the delivery
         && isDate(request.resource.data.date)
         && request.resource.data.amountC is int && request.resource.data.amountC > 0

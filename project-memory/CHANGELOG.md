@@ -114,3 +114,9 @@
 - Tests: unit 191, rules 72, E2E restockExpenses 10 steps.
 - **Release 0.15.1:** `npm run release` + `npm run verify:release`; PR created and merged. No APK (not asked).
 - **APK 0.15.1** (on request): `dist/apk/rj-ims-0.15.1.apk`, signed with the same key as earlier APKs so it installs as an update. The build now refuses to make a new key once APKs exist; `test:apk` checks the certificate matches every earlier APK.
+
+## 2026-12-03 (session 20) — item expenses stay on the restock
+- **Restocks:** an item's own Expense at receiving / Edit delivery is no longer saved on the Expenses page; it only shows in the item's cost and profit per unit. Only the "Other expenses of this delivery" lines go to the Expenses page. The restock's Expenses stat counts only those (D-093).
+- **Expenses page:** item expenses saved by older versions stay and show "item expense (no longer added here; void it if not needed)"; they can be voided there.
+- Firestore rules: older item expenses are voided with Expenses → Delete and are no longer changed from the restock (KI-047).
+- Guide and BR-068 updated. Tests: unit 190, rules 73; E2E phase15, restockExpenses, restocks, batches on `/build`. Not released yet.
