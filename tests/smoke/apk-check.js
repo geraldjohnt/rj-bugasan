@@ -34,6 +34,11 @@ for (const s of sdkDirs) {
 if (!bt) { console.error('Android SDK build-tools not found (ANDROID_HOME).'); process.exit(1); }
 try { execFileSync(path.join(bt, 'apksigner'), ['verify', apk], { stdio: 'pipe' }); ok(true, 'APK signature verifies'); }
 catch (e) { failures.push(`apksigner verify failed: ${e.stderr || e.message}`); }
+// Same signing certificate as every earlier APK, so Android installs it as an update (KI-025).
+const certOf = (f) => (execFileSync(path.join(bt, 'apksigner'), ['verify', '--print-certs', f], { encoding: 'utf8' }).match(/certificate SHA-256 digest: ([0-9a-f]+)/) || [])[1];
+const cert = certOf(apk);
+const earlier = fs.readdirSync(path.dirname(apk)).filter((f) => /^rj-ims-.+\.apk$/.test(f) && f !== path.basename(apk));
+for (const f of earlier) ok(cert && certOf(path.join(path.dirname(apk), f)) === cert, `same signing certificate as ${f}`);
 const badging = execFileSync(path.join(bt, 'aapt2'), ['dump', 'badging', apk], { encoding: 'utf8' });
 ok(badging.includes("package: name='com.rjbugasan.ims'"), 'package id com.rjbugasan.ims');
 ok(badging.includes(`versionName='${pkg.version}'`), `versionName ${pkg.version}`);

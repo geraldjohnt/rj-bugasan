@@ -11,7 +11,7 @@
   Mock adapter with transactions (8/8 tests pass), Firestore adapter (unverified), foundation screen, offline file:// smoke test (passes in Chromium).
 
 ## Releases
-- 0.15.1 — 2026-12-03 — Received date of a delivery editable (any past date at Receive; Date received in Edit delivery; batch, expenses and order date follow; D-092). Rules changed (KI-046). Verified on minified `/dist` (`npm run verify:release`): unit 191/191, rules 72/72, dist smoke, all 16 E2E suites. No APK built (on request only).
+- 0.15.1 — 2026-12-03 — Received date of a delivery editable (any past date at Receive; Date received in Edit delivery; batch, expenses and order date follow; D-092). Rules changed (KI-046). Verified on minified `/dist` (`npm run verify:release`): unit 191/191, rules 72/72, dist smoke, all 16 E2E suites. APK `dist/apk/rj-ims-0.15.1.apk` (versionCode 1501) built on request the same day: same signing certificate as 0.8.1/0.9.0 (installs as an update), `npm run test:apk` PASS; committed to the branch, not yet merged to main.
 - 0.15.0 — 2026-11-30 — Phase 20: notification bell, one-line report search toolbar, version in the sidebar (D-087 … D-091). Verified on minified `/dist` (`npm run verify:release`): unit 187/187, rules 71/71, dist smoke, all 16 E2E suites (incl. phase20 11 steps). No APK built (on request only).
 - 0.14.0 — 2026-11-30 — Phase 19: customer Care of and work details, report search, aging due date (D-083 … D-086). Verified on minified `/dist` (`npm run verify:release`): unit 183/183, rules 71/71, dist smoke, all 15 E2E suites (incl. phase19 12 steps). No APK built (on request only).
 - 0.13.0 — 2026-11-30 — Phase 18: members and permissions (D-075 … D-082). Verified on minified `/dist` (`npm run verify:release`): unit 176/176, rules 69/69 (Firestore + Auth emulators), dist smoke, all 14 E2E suites (incl. phase18 12 steps). No APK built (on request only).
@@ -95,7 +95,7 @@
 - Keep the readable source (`/src`) committed; `/dist` is only the minified copy (user asked 2026-11-25; already the case).
 
 ## Immediate next actions
-10. ✅ 0.15.1 (editable received date, D-092). Owner: re-publish `firebase/firestore.rules` (FIREBASE_SETUP "0.15.1", KI-046), then fix the dates of the old deliveries received today via Edit on each delivery. APK only on request.
+10. ✅ 0.15.1 (editable received date, D-092). Owner: re-publish `firebase/firestore.rules` (FIREBASE_SETUP "0.15.1", KI-046), then fix the dates of the old deliveries received today via Edit on each delivery. ✅ Rules published by the owner (2026-12-03). APK 0.15.1 built: install it over the old app on a phone and test (KI-026, KI-036); merge to main when the owner asks.
 -9. ✅ Phase 20 released as 0.15.0 (no rules change). Owner: open the bell on the store PC and a phone and check the entries. APK only on request.
 -8. ✅ Phase 19 released as 0.14.0. Owner: re-publish `firebase/firestore.rules` (FIREBASE_SETUP "Phase 19", KI-045), then add a Care of / company to one customer and try the Reports search and print. APK only on request.
 -7. ✅ Phase 18 released as 0.13.0. Owner: re-publish `firebase/firestore.rules`, **turn Firebase sign-up back on**, add one test member and sign in as it (FIREBASE_SETUP "Phase 18", KI-043). Open the app once online on each device (KI-044). APK only on request.

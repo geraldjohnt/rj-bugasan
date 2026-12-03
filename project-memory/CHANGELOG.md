@@ -113,3 +113,4 @@
 - Fixed two tests that depended on the real date: `tests/services/promises.test.js` passes its own "today"; `tests/e2e/restocks.e2e.js` uses an expected date 7 days after today instead of 2026-12-01.
 - Tests: unit 191, rules 72, E2E restockExpenses 10 steps.
 - **Release 0.15.1:** `npm run release` + `npm run verify:release`; PR created and merged. No APK (not asked).
+- **APK 0.15.1** (on request): `dist/apk/rj-ims-0.15.1.apk`, signed with the same key as earlier APKs so it installs as an update. The build now refuses to make a new key once APKs exist; `test:apk` checks the certificate matches every earlier APK.
