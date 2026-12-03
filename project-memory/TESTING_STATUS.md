@@ -106,3 +106,6 @@ Planned tests: see TESTING_STRATEGY.md.
 | Phase 19 on the real Firebase project | Not run | — | Owner re-publishes rules (FIREBASE_SETUP "Phase 19") |
 | Phase 20 unit: Needs attention, Today items, backup notice, permission filter/count | PASS 4 new (187/187 total) | 2026-11-30 | `tests/domain/notifications.test.js` |
 | E2E phase20, demo mode, file:// on /build — 11 steps (sidebar version, bell beside name + count, Dashboard without backup banner, pinned backup first, Needs attention, Today event, Escape/navigation close, Back up now, member filtering, one-line aging/inventory search, phone layout) | PASS | 2026-11-30 | `tests/e2e/phase20.e2e.js` |
+| D-092 received date: redateBatch, planReceipt/planReceiptEdit dates, receive before order date, edit date (batch order, expenses, order date, log, future refused) | PASS 4 new (191/191 total) | 2026-12-03 | `tests/services/receiveDate.test.js`, `tests/domain/purchasing.test.js`; `promises.test.js` fixed to pass its own today |
+| Security rules incl. D-092 (date correction through the rules; bad expense date and other restock fields refused) | PASS (72/72 total) | 2026-12-03 | `tests/rules/restockExpenses.rules.test.js` |
+| E2E restockExpenses on /build — 10 steps (new: correct the received date; order date, delivery list and expense follow) | PASS | 2026-12-03 | `tests/e2e/restockExpenses.e2e.js` |

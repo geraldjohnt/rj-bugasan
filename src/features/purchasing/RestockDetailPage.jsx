@@ -84,7 +84,7 @@ function ReceiveDialog({ open, onClose, adapter, restock, itemsById }) {
     if (bad) { setErr(`${bad.l.itemName}: ${bad.qErr || bad.cErr || bad.pErr || bad.eErr || bad.crErr}`); return; }
     setExpErrs(exp.errors);
     if (Object.keys(exp.errors).length) { setErr('Check the expenses.'); return; }
-    const input = { date, expenses: exp.lines, lines: parsed.map((p) => ({ itemId: p.l.itemId, qtyH: p.qtyH || 0, unitCostC: p.costC ?? 0, priceC: p.priceC ?? null, expenseC: p.qtyH > 0 ? (p.expenseC || 0) : 0, creditC: p.qtyH > 0 ? p.creditC : null, updateCost: !!p.v.update })) };
+    const input = { date, today: today(), expenses: exp.lines, lines: parsed.map((p) => ({ itemId: p.l.itemId, qtyH: p.qtyH || 0, unitCostC: p.costC ?? 0, priceC: p.priceC ?? null, expenseC: p.qtyH > 0 ? (p.expenseC || 0) : 0, creditC: p.qtyH > 0 ? p.creditC : null, updateCost: !!p.v.update })) };
     try { planReceipt(restock, input); } catch (x) { setErr(x.message); return; }
     setBusy(true); setErr(null);
     try {
@@ -100,7 +100,8 @@ function ReceiveDialog({ open, onClose, adapter, restock, itemsById }) {
       <form id="receive-form" onSubmit={submit} noValidate className="form-stack">
         {err && <Banner tone="danger">{err}</Banner>}
         <p className="muted">Enter what actually arrived, its cost, its own expense (total for the line, e.g. unloading), its cash price and its credit price. Leave 0 for items that did not come yet. This delivery becomes one batch (number given on saving); older batches are sold first. Other expenses of the whole delivery go below and are split by value.</p>
-        <TextField label="Date received" type="date" required value={date} onChange={(e) => setDate(e.target.value)} className="receive-date" />
+        <TextField label="Date received" type="date" required value={date} max={today()} onChange={(e) => { setDate(e.target.value); setErr(null); }} className="receive-date"
+          help={date && date < restock.orderDate ? `Before the order date (${formatDate(restock.orderDate)}); the order date will move back to this date.` : 'Change it when entering an older delivery.'} />
         <div className="list-rows">
           {parsed.map((p, i) => {
             const differs = p.item && p.costC !== null && costDiffers(p.item, p.costC);
@@ -145,6 +146,7 @@ function EditReceiptDialog({ open, onClose, adapter, restock, receipt, itemsById
   const online = useOnline();
   const init = () => Object.fromEntries(receipt.lines.map((l) => [l.itemId, { cost: centavosToPlain(l.unitCostC), price: Number.isInteger(l.priceC) ? centavosToPlain(l.priceC) : '', expense: l.expenseC ? centavosToPlain(l.expenseC) : '', credit: creditText(itemsById[l.itemId]) }]));
   const [vals, setVals] = React.useState(init);
+  const [date, setDate] = React.useState(receipt.date);
   const [expRows, setExpRows] = React.useState(() => expenseRowsFrom(receipt.expenses));
   const [expErrs, setExpErrs] = React.useState({});
   const [err, setErr] = React.useState(null);
@@ -170,11 +172,13 @@ function EditReceiptDialog({ open, onClose, adapter, restock, receipt, itemsById
     e.preventDefault();
     const bad = parsed.find((p) => p.cErr || p.pErr || p.eErr || p.crErr);
     if (bad) { setErr(`${bad.l.itemName}: ${bad.cErr || bad.pErr || bad.eErr || bad.crErr}`); return; }
+    if (!date) { setErr('Enter the date received.'); return; }
     setExpErrs(exp.errors);
     if (Object.keys(exp.errors).length) { setErr('Check the expenses.'); return; }
     setBusy(true); setErr(null);
     try {
       const r = await editReceipt(adapter, actorOf(auth.user), restock.id, receipt.batchId, {
+        date, today: today(),
         lines: parsed.map((p) => ({ itemId: p.l.itemId, unitCostC: p.costC, priceC: p.priceC, expenseC: p.expenseC || 0, creditC: p.creditC })), expenses: exp.lines,
       });
       toast({ message: !r.changed ? 'Nothing changed.' : `Delivery ${receipt.batchId} updated.` + (r.salesUpdated ? ` Cost updated on ${r.salesUpdated} sale${r.salesUpdated === 1 ? '' : 's'}.` : '') });
@@ -187,7 +191,9 @@ function EditReceiptDialog({ open, onClose, adapter, restock, receipt, itemsById
       footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" type="submit" form="edit-receipt-form" icon="save" loading={busy} disabled={!online}>Save changes</Button></>}>
       <form id="edit-receipt-form" onSubmit={submit} noValidate className="form-stack">
         {err && <Banner tone="danger">{err}</Banner>}
-        <p className="muted">Received {formatDate(receipt.date)}. Quantities cannot change here (use a stock adjustment). A new cost also changes the profit of sales already made from this batch; a new price applies to the stock still in this batch.</p>
+        <TextField label="Date received" type="date" required value={date} max={today()} onChange={(e) => { setDate(e.target.value); setErr(null); }} className="receive-date"
+          help={date && date !== receipt.date ? `Was ${formatDate(receipt.date)}.` + (date < restock.orderDate ? ` The order date (${formatDate(restock.orderDate)}) will move back to this date.` : '') + ' The batch and its expenses move to this date.' : null} />
+        <p className="muted">Quantities cannot change here (use a stock adjustment). A new cost also changes the profit of sales already made from this batch; a new price applies to the stock still in this batch.</p>
         <div className="list-rows">
           {parsed.map((p, i) => (
             <div className="receive-row receive-row-edit" key={p.l.itemId}>

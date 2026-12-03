@@ -148,6 +148,34 @@ await step('Edit the received delivery: new cost and expenses; Expenses page fol
   expect(t.includes(`Removed from restock ${rid}`), 'labor voided');
 });
 
+await step('D-092: correct the received date of the delivery; order date, list and expenses follow', async () => {
+  const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const old = new Date(Date.now() - 40 * 86400000);
+  const iso = old.toISOString().slice(0, 10);
+  const shown = `${MONTHS[old.getUTCMonth()]} ${old.getUTCDate()}, ${old.getUTCFullYear()}`;
+  await page.goto(url + '#/restocks/' + rid);
+  await page.click('.table button:has-text("Edit")');
+  await page.waitForSelector('.dialog:has-text("Edit delivery")');
+  const d = field('Date received');
+  expect(await d.getAttribute('max'), 'date has a max (today)');
+  await d.fill(iso);
+  const help = await page.locator('.dialog .receive-date').innerText();
+  expect(help.includes('order date') && help.includes('move back'), 'help: ' + help);
+  await shot('03b-edit-delivery-date');
+  await page.click('.dialog-footer button:has-text("Save changes")');
+  await toast('updated');
+  await page.waitForFunction((t) => document.querySelector('main').innerText.includes(t), 'ordered ' + shown, { timeout: 5000 })
+    .catch(() => { throw new Error('order date not moved back'); });
+  expect((await page.locator('.table').nth(1).innerText()).includes(shown), 'delivery row shows the new date');
+  await page.goto(url + '#/expenses');
+  await page.locator('.toolbar .field').filter({ has: page.locator('.field-label', { hasText: /^Status/ }) }).locator('select').selectOption('');
+  await field('From', '.toolbar').fill(iso); // it moved out of this month's default period
+  await page.waitForSelector(`.table td a:has-text("Restock ${rid}")`);
+  const rows = await page.locator('.table tbody tr').allInnerTexts();
+  const row = rows.find((t) => t.includes(`Restock ${rid}`) && t.includes('4,500.00')) || '';
+  expect(row.includes(shown), 'expense date follows: ' + row);
+});
+
 await step('Add expense on the Expenses page does not offer the Restock category', async () => {
   await page.click('.page-header button:has-text("Add expense")');
   const opts = await page.locator('.dialog select').evaluate((s) => [...s.options].map((o) => o.value));

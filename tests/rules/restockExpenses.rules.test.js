@@ -54,7 +54,7 @@ test('receive with expenses, sell, then edit the fully received delivery through
 
   const db = dbAs(OWNER);
   const truckingId = rc.expenses[0].expenseId;
-  // a linked expense: amount/name may change; not its date, category or link
+  // a linked expense: amount/name/date (D-092) may change; not its category or link
   await assertSucceeds(db.doc(`expenses/${truckingId}`).update({ amountC: 460000, note: 'Trucking' }));
   await assertFails(db.doc(`expenses/${truckingId}`).update({ restockId: 'RS-2026-99999' }));
   await assertFails(db.doc(`expenses/${truckingId}`).update({ amountC: 0 }));
@@ -65,6 +65,29 @@ test('receive with expenses, sell, then edit the fully received delivery through
   // a sale: only lines/costC for this purpose; totals stay locked
   await assertFails(db.doc(`sales/${sale.saleId}`).update({ costC: 1, totalC: 1 }));
   await assertFails(db.doc(`sales/${sale.saleId}`).update({ lines: [] }));
+});
+
+test('D-092: correct the received date of a fully received delivery through the rules', async () => {
+  const a = adapterAs(OWNER);
+  const sackId = await createItem(a, actor, validateItemForm({ name: 'Dinorado 50kg Sack', unit: 'SACK', sackWeightKg: '50', priceC: '2800', costC: '2500', minStock: '', openingQty: '', openingDate: D }).data);
+  const supId = await createSupplier(a, actor, validateSupplierForm({ name: 'Golden Grains' }).data);
+  const items = { [sackId]: { id: sackId, ...(await a.get('items', sackId)) } };
+  const rid = await createRestock(a, actor, validateRestockForm({ supplierId: supId, orderDate: '2026-11-20', lines: [{ itemId: sackId, qty: '10', unitCost: '2500' }] }, items).data);
+  // receiving an older delivery: dated before the order, which moves the order date back
+  const { batchId } = await assertSucceeds(receiveRestock(a, actor, rid, { date: '2026-11-15', lines: [{ itemId: sackId, qtyH: 1000, unitCostC: 250000, priceC: 280000, expenseC: 3000 }], expenses: [{ name: 'Trucking', amountC: 40000 }] }));
+  assert.equal((await a.get('restocks', rid)).orderDate, '2026-11-15');
+  const rc = (await a.get('restocks', rid)).receipts[0];
+  await assertSucceeds(editReceipt(a, actor, rid, batchId, { date: '2026-11-01', lines: [{ itemId: sackId, unitCostC: 250000, priceC: 280000, expenseC: 3000 }], expenses: rc.expenses }));
+  const r = await a.get('restocks', rid);
+  assert.equal(r.receipts[0].date, '2026-11-01');
+  assert.equal(r.orderDate, '2026-11-01');
+  assert.equal((await a.get('items', sackId)).batches.find((b) => b.id === batchId).date, '2026-11-01');
+  const ex = (await a.query('expenses', {})).filter((e) => e.batchId === batchId);
+  assert.equal(ex.length, 2);
+  for (const e of ex) assert.equal(e.date, '2026-11-01');
+  const db = dbAs(OWNER);
+  await assertFails(db.doc(`expenses/${ex[0].id}`).update({ date: 'yesterday' }));
+  await assertFails(db.doc(`restocks/${rid}`).update({ supplierName: 'x' }));
 });
 
 test('expense create: Restock category needs a restock link; other categories may not carry one', async () => {

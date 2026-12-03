@@ -183,3 +183,10 @@
 - **Tests:** unit 187/187, E2E phase20 11/11 on `/build`; `system.e2e.js` updated to look for the backup reminder in the bell (intended, D-088); release checks on `/dist` (see PROJECT_STATUS Releases).
 - **Next:** owner checks the bell on the store PC and a phone.
 
+## 2026-12-03 — Session 19: editable received date
+- **Request:** "On receiving a restock, the date received should be editable" — old stock and restocks are being entered now and were received with today's date. Then: create PR and merge to main.
+- **Finding:** the Receive dialog already had a date field, but a date before the order date was refused, so back-dating failed when the order was entered the same day; a received delivery's date could not be changed at all.
+- **Done:** D-092 (any date up to today; order date moves back; Edit delivery has Date received; batch re-ordered, linked expenses re-dated, activity log). Rules allow the order date and the Restock expense date to change. Guide, BR-061 note, FIREBASE_SETUP, KI-046.
+- Found: `tests/services/promises.test.js` failed on the unchanged code because it used the real date; it now passes its own today. `tests/e2e/restocks.e2e.js` hard-coded the expected date 2026-12-01, now before the order date (today), so the form refused it; it now uses today + 7 days.
+- **Tests:** unit 191/191, rules 72/72, E2E restockExpenses 10/10 on `/build`; release checks on `/dist` passed (`npm run verify:release`: unit 191, rules 72, dist smoke, 16 E2E suites). Released as 0.15.1.
+- **Next:** owner re-publishes rules and corrects the old deliveries' dates.
