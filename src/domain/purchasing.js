@@ -20,7 +20,13 @@ export const RESTOCK_EXPENSE_CATEGORY = 'Restock';
 /** Every category an expense can have (filters, reports). */
 export const ALL_EXPENSE_CATEGORIES = [...EXPENSE_CATEGORIES, RESTOCK_EXPENSE_CATEGORY];
 export const MAX_RECEIPT_EXPENSES = 20;
-export const isRestockExpense = (e) => !!e && e.category === RESTOCK_EXPENSE_CATEGORY && !!e.restockId;
+/** An expense that follows its restock delivery (D-062): changed or voided only from the restock. */
+export const isRestockExpense = (e) => !!e && e.category === RESTOCK_EXPENSE_CATEGORY && !!e.restockId && !e.itemId;
+/**
+ * D-093: an item's own expense saved on the Expenses page before D-093 (D-065 wrote them). The restock no longer
+ * creates, changes or re-dates these; they stay as they are and can be voided on the Expenses page.
+ */
+export const isOldItemRestockExpense = (e) => !!e && e.category === RESTOCK_EXPENSE_CATEGORY && !!e.restockId && !!e.itemId;
 
 const trim = (v) => String(v ?? '').trim();
 export const isOpenRestock = (r) => r.status === RESTOCK_STATUS.ORDERED || r.status === RESTOCK_STATUS.PARTIALLY_RECEIVED;
@@ -154,7 +160,6 @@ export function checkCreditPrice(v, name) {
   return v;
 }
 /** Note of the Restock expense made for a line's own expense (D-065): the item name, at most 60 characters. */
-export const itemExpenseNote = (itemName) => String(itemName || 'Item').trim().slice(0, 60);
 
 /** BR-062: a received cost that differs from the item's current cost offers "Update item cost" (pre-checked). */
 export const costDiffers = (item, unitCostC) => !!item && Number.isInteger(unitCostC) && item.costC !== unitCostC;
@@ -259,9 +264,12 @@ export function expenseBreakdown(lines, totalC) {
 export const receiptSharedExpensesC = (receipt) => ((receipt && receipt.expenses) || []).reduce((s, e) => s + e.amountC, 0);
 /** The items' own expenses of a delivery (D-065). */
 export const receiptItemExpensesC = (receipt) => ((receipt && receipt.lines) || []).reduce((s, l) => s + (l.expenseC || 0), 0);
-/** All expenses of a delivery: shared lines + the items' own expenses. */
+/** All expenses of a delivery: shared lines + the items' own expenses (cost per unit, D-061/D-065). */
 export const receiptExpensesC = (receipt) => receiptSharedExpensesC(receipt) + receiptItemExpensesC(receipt);
-export const restockExpensesC = (restock) => (restock.receipts || []).reduce((s, r) => s + receiptExpensesC(r), 0);
+/** D-093: what a restock put on the Expenses page — only the deliveries' "other expenses" lines. */
+export const restockExpensesC = (restock) => (restock.receipts || []).reduce((s, r) => s + receiptSharedExpensesC(r), 0);
+/** D-093: the items' own expenses of a restock (shown on the restock only, not on the Expenses page). */
+export const restockItemExpensesC = (restock) => (restock.receipts || []).reduce((s, r) => s + receiptItemExpensesC(r), 0);
 
 /**
  * Names used before on restock expenses, newest first, each with its last amount (D-062 suggestions).
@@ -279,7 +287,7 @@ export function expenseNameSuggestions(expenses) {
  * D-063: plan an edit of a received delivery. input: { lines: [{ itemId, unitCostC, priceC, expenseC? }], expenses: [{ name, amountC, expenseId? }] }.
  * Quantities never change. Returns { index, receipt, changes: [{ itemId, itemName, costFrom, costTo, priceFrom, priceTo }],
  * expenseOps: { create: [line], update: [{ expenseId, from, to }], void: [line] },
- * itemExpenseOps (D-065): { create: [{ itemId, itemName, amountC }], update: [{ itemId, expenseId, from, to }], void: [{ itemId, expenseId, amountC }] } }.
+ * itemExpenseChanges (D-065, D-093): [{ itemId, itemName, from, to }] — the lines' own expenses, kept on the receipt only. }.
  * When a line's expenseC is undefined its own expense is left as it is.
  * D-092: input.date (optional) corrects the received date → dateChange { from, to } (null when unchanged) and orderDate
  * (moved back when the new date is before it). input.today (optional) rejects future dates.
@@ -299,7 +307,7 @@ export function planReceiptEdit(restock, batchId, input) {
   const orderDate = compareDates(date, restock.orderDate) < 0 ? date : restock.orderDate;
   const byItem = new Map((input.lines || []).map((l) => [l.itemId, l]));
   const changes = [];
-  const itemExpenseOps = { create: [], update: [], void: [] };
+  const itemExpenseChanges = [];
   const lines = old.lines.map((l) => {
     const n = byItem.get(l.itemId);
     if (!n) return l;
@@ -310,11 +318,11 @@ export function planReceiptEdit(restock, batchId, input) {
       const to = checkItemExpense(n.expenseC, l.itemName);
       const from = l.expenseC || 0;
       if (to !== from) {
-        if (!from) itemExpenseOps.create.push({ itemId: l.itemId, itemName: l.itemName, amountC: to });
-        else if (!to) itemExpenseOps.void.push({ itemId: l.itemId, itemName: l.itemName, expenseId: l.expenseId || null, amountC: from });
-        else itemExpenseOps.update.push({ itemId: l.itemId, itemName: l.itemName, expenseId: l.expenseId || null, from, to });
+        // D-093: the amount stays on the receipt only. An older line's expenseId (D-065) is kept as a record of the
+        // Expenses-page row it once wrote; that row is no longer changed from here.
+        itemExpenseChanges.push({ itemId: l.itemId, itemName: l.itemName, from, to });
         next = { ...l };
-        if (to) next.expenseC = to; else { delete next.expenseC; delete next.expenseId; }
+        if (to) next.expenseC = to; else delete next.expenseC;
       }
     }
     if (n.unitCostC === l.unitCostC && n.priceC === l.priceC) return next;
@@ -333,5 +341,5 @@ export function planReceiptEdit(restock, batchId, input) {
   }
   const keep = new Set(next.filter((e) => e.expenseId).map((e) => e.expenseId));
   const voids = prev.filter((e) => !e.expenseId || !keep.has(e.expenseId));
-  return { index, receipt: { ...old, date, lines }, expenses: next, changes, expenseOps: { create, update, void: voids }, itemExpenseOps, dateChange, orderDate };
+  return { index, receipt: { ...old, date, lines }, expenses: next, changes, expenseOps: { create, update, void: voids }, itemExpenseChanges, dateChange, orderDate };
 }

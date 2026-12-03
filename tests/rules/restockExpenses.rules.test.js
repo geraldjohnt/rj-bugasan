@@ -14,6 +14,7 @@ import { validateSupplierForm, validateRestockForm } from '../../src/domain/purc
 import { createItem } from '../../src/data/inventoryService.js';
 import { createSupplier, createRestock, receiveRestock, editReceipt } from '../../src/data/purchasingService.js';
 import { createSale } from '../../src/data/salesService.js';
+import { normalizePermissions } from '../../src/domain/permissions.js';
 
 let env;
 const OWNER = { uid: 'owner1', email: 'owner@example.com' };
@@ -83,7 +84,7 @@ test('D-092: correct the received date of a fully received delivery through the 
   assert.equal(r.orderDate, '2026-11-01');
   assert.equal((await a.get('items', sackId)).batches.find((b) => b.id === batchId).date, '2026-11-01');
   const ex = (await a.query('expenses', {})).filter((e) => e.batchId === batchId);
-  assert.equal(ex.length, 2);
+  assert.equal(ex.length, 1); // D-093: the item expense is not on the Expenses page
   for (const e of ex) assert.equal(e.date, '2026-11-01');
   const db = dbAs(OWNER);
   await assertFails(db.doc(`expenses/${ex[0].id}`).update({ date: 'yesterday' }));
@@ -99,4 +100,20 @@ test('expense create: Restock category needs a restock link; other categories ma
   await assertFails(db.collection('expenses').add({ ...base, category: 'Rent', note: '', restockId: 'RS-2026-00001', batchId: 'B' }));
   const id = (await db.collection('expenses').add({ ...base, category: 'Rent', note: '' })).id;
   await assertFails(db.doc(`expenses/${id}`).update({ amountC: 5 })); // direct expenses still never edited
+});
+
+test('D-093: an item expense saved before D-093 is voided with Expenses delete, not changed from the restock', async () => {
+  const M = { uid: 'member1', email: 'm.x@members.rj-ims.example.com' };
+  const base = { date: D, amountC: 100, category: 'Restock', note: 'Dinorado', restockId: 'RS-2026-00001', batchId: 'RJ-RS-SUP001-0001', status: 'ACTIVE', void: null, createdBy: OWNER.uid };
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const db = ctx.firestore();
+    await db.doc(`users/${M.uid}`).set({ username: 'clerk', displayName: 'Clerk', role: 'staff', active: true, permissions: normalizePermissions({ expenses: { view: true, delete: true } }), preferences: null });
+    await db.doc('expenses/old').set({ ...base, itemId: 'item1' });
+    await db.doc('expenses/shared').set({ ...base, note: 'Trucking' });
+  });
+  const m = dbAs(M);
+  const voidIt = { status: 'VOIDED', void: { reason: 'not needed', at: new Date().toISOString(), by: M.uid } };
+  await assertFails(m.doc('expenses/shared').update(voidIt));            // the delivery's own lines stay on the restock
+  await assertFails(dbAs(OWNER).doc('expenses/old').update({ amountC: 200 })); // no longer changed in place
+  await assertSucceeds(m.doc('expenses/old').update(voidIt));
 });

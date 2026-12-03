@@ -10,7 +10,7 @@ import { useQuery, actorOf, errorMessage } from '../../data/useData.js';
 import { createExpense, voidExpense } from '../../data/purchasingService.js';
 import { formatMoney } from '../../domain/money.js';
 import { formatDate, today } from '../../domain/dates.js';
-import { EXPENSE_CATEGORIES, ALL_EXPENSE_CATEGORIES, validateExpenseForm, isRestockExpense } from '../../domain/purchasing.js';
+import { EXPENSE_CATEGORIES, ALL_EXPENSE_CATEGORIES, validateExpenseForm, isRestockExpense, isOldItemRestockExpense } from '../../domain/purchasing.js';
 import { Link } from '../../app/router.jsx';
 import { monthBounds } from '../../domain/reports.js';
 import { ReasonDialog } from './RestockDetailPage.jsx';
@@ -76,15 +76,15 @@ export function ExpensesPage({ adapter }) {
   const columns = [
     { key: 'date', header: 'Date', render: (e) => formatDate(e.date) },
     { key: 'category', header: 'Category', render: (e) => <>{e.category}{e.status === 'VOIDED' && <span className="cell-sub"><Badge>Voided</Badge></span>}</> },
-    { key: 'note', header: 'Note', className: 'wrap', render: (e) => <>{isRestockExpense(e)
-      ? <><Link to={`/restocks/${e.restockId}`}>Restock {e.restockId}</Link> · {e.note}<span className="cell-sub">Delivery {e.batchId}</span></>
+    { key: 'note', header: 'Note', className: 'wrap', render: (e) => <>{isRestockExpense(e) || isOldItemRestockExpense(e)
+      ? <><Link to={`/restocks/${e.restockId}`}>Restock {e.restockId}</Link> · {e.note}<span className="cell-sub">Delivery {e.batchId}{isOldItemRestockExpense(e) ? ' · item expense (no longer added here; void it if not needed)' : ''}</span></>
       : (e.note || <span className="muted">—</span>)}{e.void && <span className="cell-sub">Voided: {e.void.reason}</span>}</> },
     { key: 'amount', header: 'Amount', align: 'right', render: (e) => <span className={e.status === 'VOIDED' ? 'strike' : ''}>{formatMoney(e.amountC)}</span> },
     { key: 'actions', header: '', align: 'right', render: (e) => (isRestockExpense(e) || !perm.can('expenses', 'delete') ? null : e.status === 'ACTIVE' ? <IconButton size="sm" icon="cancel" label={`Void expense of ${formatDate(e.date)}`} onClick={() => setVoiding(e)} disabled={!online} /> : null) },
   ];
   return (
     <div className="page stack">
-      <PageHeader title="Expenses" description="Store costs such as rent, wages and fuel. They are subtracted from gross profit to give net profit. Restock expenses are added when receiving goods and are changed on the restock."
+      <PageHeader title="Expenses" description="Store costs such as rent, wages and fuel. They are subtracted from gross profit to give net profit. Restock expenses are the other expenses of a delivery, added when receiving goods and changed on the restock. An item's own expense stays on the restock."
         actions={perm.can('expenses', 'add') && <Button variant="primary" icon="plus" onClick={() => setAdding(true)} disabled={!online}>Add expense</Button>} />
       {error && <Banner tone="danger">{errorMessage(error)}</Banner>}
       <div className="stat-strip">

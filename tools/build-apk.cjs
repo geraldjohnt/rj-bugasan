@@ -67,6 +67,11 @@ function listFiles(dir, ext) {
 
 function ensureKeystore() {
   if (fs.existsSync(KEYSTORE)) return;
+  // Never replace the key once an APK was released with it: a new key would stop the APK installing as an update.
+  if (fs.existsSync(OUT_DIR) && fs.readdirSync(OUT_DIR).some((f) => APK_RE.test(f))) {
+    throw new Error(`Signing key ${path.relative(ROOT, KEYSTORE)} is missing, but APKs were already released with it. `
+      + 'Restore it from git (git checkout -- android/keystore/rj-ims-release.jks); a new key would break updates.');
+  }
   // Created once, then kept in the repository: every later APK must be signed with the SAME key,
   // or Android refuses to install it as an update (the user would have to uninstall and lose local data).
   fs.mkdirSync(path.dirname(KEYSTORE), { recursive: true });

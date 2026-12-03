@@ -132,12 +132,14 @@ await step('Receive: Received, Unit cost, Expense, Cash price, Credit price; the
   expect(sum.includes('Item expenses') && sum.includes('₱500.00') && sum.includes('₱30,500.00'), 'summary: ' + sum);
   await shot('02-receive-item-expense-credit');
   await page.click('.dialog-footer button:has-text("Receive and add to stock")');
-  await toast('Expenses of ₱1,500.00 recorded');
-  expect(await stat('Expenses') === '₱1,500.00', 'expenses stat: ' + await stat('Expenses'));
+  await toast('Expenses of ₱1,000.00 recorded on the Expenses page');
+  // D-093: only the other expenses go to the Expenses page; the item expense stays on the restock
+  expect(await stat('Expenses') === '₱1,000.00', 'expenses stat: ' + await stat('Expenses'));
+  expect((await page.locator('.stat:has-text("Expenses") .stat-sub').innerText()).includes('item expenses ₱500.00 not included'), 'stat sub mentions item expenses');
   expect((await page.locator('.table').nth(1).innerText()).includes('Dinorado 50kg Sack ₱500.00'), 'delivery row lists the item expense');
 });
 
-await step('Credit price of the item was updated by receiving; the Expenses page has the linked item expense', async () => {
+await step('Credit price of the item was updated by receiving; the Expenses page has the other expense, not the item expense (D-093)', async () => {
   await page.goto(url + '#/items');
   await page.click('a:text-is("Dinorado 50kg Sack")');
   await page.waitForSelector('h1:has-text("Dinorado 50kg Sack")');
@@ -145,7 +147,8 @@ await step('Credit price of the item was updated by receiving; the Expenses page
   await page.goto(url + '#/expenses');
   await page.locator('.toolbar .field').filter({ has: page.locator('.field-label', { hasText: /^Category/ }) }).locator('select').selectOption('Restock');
   await page.locator('.toolbar input[type="date"]').first().fill('');
-  await page.waitForSelector(`.table tr:has-text("Restock ${rid}"):has-text("Dinorado 50kg Sack")`);
+  await page.waitForSelector(`.table tr:has-text("Restock ${rid}"):has-text("Trucking")`);
+  expect(await page.locator(`.table tr:has-text("Restock ${rid}"):has-text("Dinorado 50kg Sack")`).count() === 0, 'item expense must not be on the Expenses page');
 });
 
 await step('Edit delivery: the item expense and credit price are editable too', async () => {
@@ -158,7 +161,8 @@ await step('Edit delivery: the item expense and credit price are editable too', 
   await row.locator('input[aria-label^="Credit price"]').fill('3650');
   await page.click('.dialog-footer button:has-text("Save changes")');
   await toast('updated');
-  expect(await stat('Expenses') === '₱1,700.00', 'expenses after edit: ' + await stat('Expenses'));
+  expect(await stat('Expenses') === '₱1,000.00', 'expenses after edit: ' + await stat('Expenses'));
+  expect((await page.locator('.table').nth(1).innerText()).includes('Dinorado 50kg Sack ₱700.00'), 'delivery row has the new item expense');
   await page.goto(url + '#/items');
   await page.waitForSelector('tr:has-text("Dinorado 50kg Sack") td:has-text("₱3,650.00")');
 });

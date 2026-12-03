@@ -77,7 +77,7 @@ test('correcting the received date after receiving: batch order, expenses, order
   assert.equal(rs.receipts[0].date, '2026-11-01');
   assert.equal(rs.orderDate, '2026-11-01');
   const ex = (await db.query('expenses', {})).filter((e) => e.batchId === b.batchId);
-  assert.equal(ex.length, 2);
+  assert.equal(ex.length, 1, 'only the other-expense line is on the Expenses page (D-093)');
   for (const e of ex) { assert.equal(e.date, '2026-11-01'); assert.equal(e.status, 'ACTIVE'); }
   const log = (await db.query('activityLogs', {})).find((l) => l.action === 'RESTOCK_RECEIPT_EDIT');
   assert.ok(log.summary.includes(`received date ${TODAY} → 2026-11-01`), log.summary);
