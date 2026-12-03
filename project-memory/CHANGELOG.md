@@ -119,4 +119,5 @@
 - **Restocks:** an item's own Expense at receiving / Edit delivery is no longer saved on the Expenses page; it only shows in the item's cost and profit per unit. Only the "Other expenses of this delivery" lines go to the Expenses page. The restock's Expenses stat counts only those (D-093).
 - **Expenses page:** item expenses saved by older versions stay and show "item expense (no longer added here; void it if not needed)"; they can be voided there.
 - Firestore rules: older item expenses are voided with Expenses → Delete and are no longer changed from the restock (KI-047).
-- Guide and BR-068 updated. Tests: unit 190, rules 73; E2E phase15, restockExpenses, restocks, batches on `/build`. Not released yet.
+- Guide and BR-068 updated. Tests: unit 190, rules 73; E2E phase15, restockExpenses, restocks, batches on `/build`.
+- **Release 0.15.2:** `npm run release` + `npm run verify:release` (unit 190, rules 73, dist smoke, 16 E2E suites) passed; PR created and merged. **APK 0.15.2** built on request (`test:apk` PASS, same signing key).

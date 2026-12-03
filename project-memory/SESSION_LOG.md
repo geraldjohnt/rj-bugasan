@@ -196,5 +196,6 @@
 - **Request:** "When receiving a restock, the expenses on each item should not be displayed on the expenses page. Only the expenses below the items will be recorded there. Ask me if decisions are needed."
 - **Asked:** where the item expense should count instead (answer: display only) and what to do with older rows on the Expenses page (answer: leave them, but the user can void them). Recorded as D-093.
 - **Done:** `receiveRestock` / `editReceipt` no longer write, change, re-date or void item-expense documents (`planReceiptEdit` now returns `itemExpenseChanges`); `isRestockExpense` excludes `itemId` rows, new `isOldItemRestockExpense`; `restockExpensesC` counts only other expenses, new `restockItemExpensesC`; Expenses page lets older item rows be voided; restock detail/receive texts; rules; guide; BR-068.
-- **Tests:** unit 190/190, rules 73/73, E2E phase15 12/12, restockExpenses 10/10, restocks and batches pass on `/build`. Not released (not asked).
-- **Next:** owner re-publishes rules and voids older item expenses if wanted (FIREBASE_SETUP "D-093", KI-047). Release when asked.
+- **Tests:** unit 190/190, rules 73/73, E2E phase15 12/12, restockExpenses 10/10, restocks and batches pass on `/build`. Then asked for PR + merge, then also the APK.
+- **Release 0.15.2:** merged main into the branch, `npm run release` + `npm run verify:release` passed (unit 190, rules 73, dist smoke, 16 E2E suites on `/dist`). APK `rj-ims-0.15.2.apk` built, `npm run test:apk` PASS (same certificate as all earlier APKs). PR created and merged.
+- **Next:** owner re-publishes rules and voids older item expenses if wanted (FIREBASE_SETUP "D-093", KI-047); installs the 0.15.2 APK.
