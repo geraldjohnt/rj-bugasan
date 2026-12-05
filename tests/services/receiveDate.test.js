@@ -10,6 +10,8 @@ import { validateSupplierForm, validateRestockForm, planReceiptEdit } from '../.
 import { redateBatch } from '../../src/domain/batches.js';
 import { createItem } from '../../src/data/inventoryService.js';
 import { createSupplier, createRestock, receiveRestock, editReceipt } from '../../src/data/purchasingService.js';
+/** D-094: SKUs are typed by hand; tests derive a unique one from the item name. */
+const skuFor = (o = {}) => String(o.name || 'Dinorado 50kg Sack').toUpperCase().replace(/[^A-Z0-9]+/g, '-');
 
 const actor = { uid: 'u1', displayName: 'Owner' };
 const TODAY = '2026-12-03';
@@ -42,7 +44,7 @@ test('planReceiptEdit: date change, order date moves back, no future dates', () 
 
 async function setup() {
   const db = createMockAdapter();
-  const item = (o) => validateItemForm({ unit: 'SACK', sackWeightKg: '50', priceC: '2800', costC: '2500', minStock: '', openingDate: '2026-10-01', openingQty: '', ...o }).data;
+  const item = (o) => validateItemForm({ sku: skuFor(o), unit: 'SACK', sackWeightKg: '50', priceC: '2800', costC: '2500', minStock: '', openingDate: '2026-10-01', openingQty: '', ...o }).data;
   const sackId = await createItem(db, actor, item({ name: 'Dinorado 50kg Sack' }));
   const supId = await createSupplier(db, actor, validateSupplierForm({ name: 'Golden Grains' }).data);
   const items = Object.fromEntries((await db.query('items', {})).map((i) => [i.id, i]));

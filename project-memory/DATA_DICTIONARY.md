@@ -149,7 +149,7 @@ at, by, byName, action (e.g. `SALE_CREATE`, `SALE_CANCEL`, `PAYMENT_VOID`, `ITEM
 - **inventoryMovements/{id}.batches** — `[{ batchId, qtyH, unitCostC }]` the batch quantities moved (optional).
 
 ## Phase 15 additions (2026-11-28)
-- **items/{id}.sku** — now always set: `RJ-<CODE>-NNN` or a typed value (upper-case, ≤ 30). **counters/sku-<CODE>** `{ next }`.
+- **items/{id}.sku** — now always set: `RJ-<CODE>-NNN` or a typed value (upper-case, ≤ 30). **counters/sku-<CODE>** `{ next }`. Since D-094 (2026-12-05) the SKU is always typed by hand (required); `counters/sku-*` are no longer written and the `ITEM_SKUS` log action is no longer made.
 - **sales/{id}.lines[].sku** — SKU at the time of sale (new sales only; older lines look it up from the item).
 - **restocks/{id}.receipts[].lines[].expenseC / expenseId** — the line's own expense and its linked expense document (D-065). Since D-093 only `expenseC` is written; `expenseId` exists only on lines received before D-093 (points to an older item-expense row, no longer changed by the restock).
 - **expenses/{id}.itemId** — on Restock expenses made for one item of a delivery (note = item name).

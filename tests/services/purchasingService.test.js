@@ -16,13 +16,15 @@ import {
 import { createEvent, updateEvent, deleteEvent } from '../../src/data/calendarService.js';
 import { loadSampleData } from '../../src/data/sampleData.js';
 import { salesSummary, profitAndLoss } from '../../src/domain/reports.js';
+/** D-094: SKUs are typed by hand; tests derive a unique one from the item name. */
+const skuFor = (o = {}) => String(o.name || 'Dinorado 50kg Sack').toUpperCase().replace(/[^A-Z0-9]+/g, '-');
 
 const actor = { uid: 'u1', displayName: 'Owner' };
 const D = '2026-11-10';
 
 async function setup() {
   const db = createMockAdapter();
-  const item = (o) => validateItemForm({ unit: 'SACK', sackWeightKg: '50', priceC: '3250', costC: '2900', minStock: '', openingDate: D, ...o }).data;
+  const item = (o) => validateItemForm({ sku: skuFor(o), unit: 'SACK', sackWeightKg: '50', priceC: '3250', costC: '2900', minStock: '', openingDate: D, ...o }).data;
   const sackId = await createItem(db, actor, item({ name: 'Dinorado 50kg Sack', openingQty: '2' }));
   const kgId = await createItem(db, actor, item({ name: 'Dinorado per KG', unit: 'KG', priceC: '68', costC: '58', openingQty: '' }));
   const supId = await createSupplier(db, actor, validateSupplierForm({ name: 'Golden Grains Trading', contactNumber: '0917 555 9000' }).data);

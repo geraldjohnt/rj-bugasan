@@ -57,19 +57,11 @@ export function defaultKgCostC(sackCostC, sackWeightKg) {
   return mulDivRound(sackCostC, 100, sackWeightH(sackWeightKg));
 }
 
-/* ------------------------------------------------------------------ SKU (D-067) */
+/* ------------------------------------------------------------------ SKU (D-067, D-094) */
 
-export const SKU_PREFIX = 'RJ-';
+/** D-094: the SKU is typed by hand (required), stored upper-case, and unique among all items (case-insensitive). */
 export const SKU_PATTERN = /^[A-Z0-9][A-Z0-9._/-]*$/;
 export const normalizeSku = (v) => String(v ?? '').trim().toUpperCase();
-/** CODE = first 3 letters (A–Z) of the variety, or of the name when there is no variety; padded with X. */
-export function skuCode(item) {
-  const letters = (s) => String(s || '').toUpperCase().normalize('NFD').replace(/[^A-Z]/g, '');
-  const src = letters(item && item.variety) || letters(item && item.name);
-  return (src + 'XXX').slice(0, 3);
-}
-export const formatSku = (code, n) => `${SKU_PREFIX}${code}-${String(n).padStart(3, '0')}`;
-export const skuCounterId = (code) => `sku-${code}`;
 /** Text to search an item by: name, variety, category and SKU. */
 export const itemSearchText = (i) => [i.name, i.variety, i.category, i.sku].filter(Boolean).join(' ');
 
@@ -79,9 +71,10 @@ const trim = (v) => String(v ?? '').trim();
 
 /**
  * Validate the item form (strings as typed). Returns { data, errors }; data is only complete when errors is empty.
- * opts: { isNew, existingNames: Set of lower-case names of other ACTIVE items }
+ * opts: { isNew, existingNames: Set of lower-case names of other ACTIVE items,
+ *         existingSkus: optional Set of upper-case SKUs of the other items (D-094 duplicate check as you type) }
  */
-export function validateItemForm(form, { isNew = true, existingNames = new Set() } = {}) {
+export function validateItemForm(form, { isNew = true, existingNames = new Set(), existingSkus = null } = {}) {
   const errors = {};
   const data = {};
   const unit = form.unit;
@@ -95,10 +88,12 @@ export function validateItemForm(form, { isNew = true, existingNames = new Set()
 
   data.variety = trim(form.variety);
   data.category = trim(form.category);
-  // D-067: blank = the app gives one (RJ-<CODE>-NNN); a typed SKU is kept (upper-case) and must be unique.
+  // D-094: typed by hand, required, stored upper-case, unique among all items.
   data.sku = normalizeSku(form.sku);
-  if (data.sku.length > 30) errors.sku = 'Use 30 characters or fewer.';
-  else if (data.sku && !SKU_PATTERN.test(data.sku)) errors.sku = 'Use letters, digits and dashes only.';
+  if (!data.sku) errors.sku = 'Required.';
+  else if (data.sku.length > 30) errors.sku = 'Use 30 characters or fewer.';
+  else if (!SKU_PATTERN.test(data.sku)) errors.sku = 'Use letters, digits and dashes only.';
+  else if (existingSkus && existingSkus.has(data.sku)) errors.sku = 'Another item already has this SKU.';
   data.description = trim(form.description);
   data.unit = unit;
 

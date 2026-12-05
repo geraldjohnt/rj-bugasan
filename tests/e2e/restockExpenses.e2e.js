@@ -79,6 +79,7 @@ await step('New restock: "New item" opens the full item form and puts the new it
   await page.click('.panel-footer button:has-text("New item")');
   await page.waitForSelector('.dialog .field-label:has-text("Sack weight")');
   await field('Item name').fill(NEW);
+  await field('SKU').fill('RJ-NEW-001');
   await field('Cash price').fill('2800');
   await field('Cost per').fill('2500');
   await page.click('.dialog-footer button:has-text("Add item")');

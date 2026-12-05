@@ -82,7 +82,7 @@
 | RQ-056 | A new item can be added from the restock order form using the full item form. | R12-Q7, Q8, D-064 |
 | RQ-057 | Receiving (and editing) a delivery takes per item: Received, Unit cost, Expense (its own), Cash price, Credit price; the delivery's other expenses stay below the items. | R13-Q1…Q3, Q18, D-065, D-066 |
 | RQ-058 | The second item price is called "Credit price"; pay-later sale lines default to it and stay editable. | R13-Q4, D-066 |
-| RQ-059 | Every item has an SKU (automatic RJ-<CODE>-NNN, editable, unique), searchable in pickers and the Items list and shown wherever items are listed, on receipts and reports. | R13-Q5…Q8, D-067 |
+| RQ-059 | Every item has an SKU (typed by hand, required, editable, unique — D-094; was automatic RJ-<CODE>-NNN under D-067), searchable in pickers and the Items list and shown wherever items are listed, on receipts and reports. | R13-Q5…Q8, D-067 |
 | RQ-060 | A partial payment that leaves a due installment unpaid records a required promised date for the rest, in addition to the due dates; promises appear on the Calendar (own entries), Collections, sale schedule and statement; kept/missed tracked; a kept promise counts as on time. | R13-Q9…Q17, D-068, D-069 |
 | RQ-061 | Sale and payment receipts print on a configurable paper size (Settings → Sales): A5 (default), A4, or Half A5 (148 × 105 mm). | R14-Q4, D-070 |
 | RQ-062 | Each customer can have up to 3 labelled photos (Customer, House/Store, ID), one main; replacing or deleting a photo removes the old one; photos stay on the free Firebase plan. | R14-Q1, R14-Q2, D-071 … D-073 |
@@ -100,3 +100,4 @@
 | RQ-074 | A notification bell beside the user name lists the pinned backup notice (owner), Needs attention and today's payments due, promises, deliveries, restocks and calendar events; live, nothing stored; works on phones. | R17, D-087 … D-089 |
 | RQ-075 | The backup notice no longer shows on the Dashboard (kept on the Backup page). | R17, D-088 |
 | RQ-076 | The sidebar shows the app version at its bottom (after the menu when it scrolls). | R17, D-091 |
+| RQ-077 | Reports → Sales shows one row per stock batch for the period (qty sold, sales, revenue, cost, gross profit, margin), with print and CSV. | 2026-12-05 user request, D-095 |

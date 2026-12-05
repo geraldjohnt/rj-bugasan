@@ -14,6 +14,8 @@ import { createSupplier, createRestock, receiveRestock, ensureSupplierCodes } fr
 import { createSale, cancelSale } from '../../src/data/salesService.js';
 import { coveredH } from '../../src/domain/batches.js';
 import { salesSummary } from '../../src/domain/reports.js';
+/** D-094: SKUs are typed by hand; tests derive a unique one from the item name. */
+const skuFor = (o = {}) => String(o.name || 'Dinorado 50kg Sack').toUpperCase().replace(/[^A-Z0-9]+/g, '-');
 
 const actor = { uid: 'u1', displayName: 'Owner' };
 const D = '2026-11-10';
@@ -21,7 +23,7 @@ const TODAY = '2026-11-27';
 
 async function setup() {
   const db = createMockAdapter();
-  const item = (o) => validateItemForm({ unit: 'SACK', sackWeightKg: '50', priceC: '1500', costC: '1400', minStock: '', openingDate: D, ...o }).data;
+  const item = (o) => validateItemForm({ sku: skuFor(o), unit: 'SACK', sackWeightKg: '50', priceC: '1500', costC: '1400', minStock: '', openingDate: D, ...o }).data;
   const sackId = await createItem(db, actor, item({ name: 'Dinorado 50kg Sack', openingQty: '' }));
   const kgId = await createItem(db, actor, item({ name: 'Dinorado per KG', unit: 'KG', priceC: '35', costC: '30', openingQty: '', linkedSackItemId: sackId }));
   const supId = await createSupplier(db, actor, validateSupplierForm({ name: 'Golden Grains' }).data);
@@ -128,7 +130,7 @@ test('sale of an item with no batches registers its stock first (nothing blocked
 
 test('new item opening stock is its first batch; adjustments use batches; batch price edit', async () => {
   const db = createMockAdapter();
-  const id = await createItem(db, actor, validateItemForm({ name: 'Jasmine', unit: 'KG', priceC: '60', costC: '50', minStock: '', openingQty: '10', openingDate: D }).data);
+  const id = await createItem(db, actor, validateItemForm({ sku: 'JASMINE', name: 'Jasmine', unit: 'KG', priceC: '60', costC: '50', minStock: '', openingQty: '10', openingDate: D }).data);
   const it = await db.get('items', id);
   assert.deepEqual(it.batches.map((b) => [b.id, b.qtyH, b.source]), [['RJ-RS-OLD-0001', 1000, 'OPENING']]);
   await adjustStock(db, actor, { itemId: id, direction: 'OUT', qtyH: 200, reason: 'Spillage', note: '', date: D });

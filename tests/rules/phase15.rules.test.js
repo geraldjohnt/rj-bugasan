@@ -12,11 +12,13 @@ import { wrapFirestore } from '../../src/data/firestoreAdapter.js';
 import { validateItemForm } from '../../src/domain/inventory.js';
 import { validateSupplierForm, validateRestockForm } from '../../src/domain/purchasing.js';
 import { validateCustomerForm } from '../../src/domain/customers.js';
-import { createItem, updateItem, ensureSkus } from '../../src/data/inventoryService.js';
+import { createItem, updateItem } from '../../src/data/inventoryService.js';
 import { createCustomer } from '../../src/data/customerService.js';
 import { createSupplier, createRestock, receiveRestock, editReceipt } from '../../src/data/purchasingService.js';
 import { createSale } from '../../src/data/salesService.js';
 import { recordPayment, voidPayment, addPromise } from '../../src/data/paymentService.js';
+/** D-094: SKUs are typed by hand; tests derive a unique one from the item name. */
+const skuFor = (o = {}) => String(o.name || 'Dinorado 50kg Sack').toUpperCase().replace(/[^A-Z0-9]+/g, '-');
 
 let env;
 const OWNER = { uid: 'owner1', email: 'owner@example.com' };
@@ -24,7 +26,7 @@ const actor = { uid: OWNER.uid, displayName: 'Owner' };
 const dbAs = (u) => env.authenticatedContext(u.uid, { email: u.email }).firestore();
 const adapterAs = (u) => wrapFirestore(dbAs(u), firebase.firestore.FieldValue);
 const D = '2026-11-10';
-const item = (o) => validateItemForm({ unit: 'SACK', sackWeightKg: '50', priceC: '2800', costC: '2500', minStock: '', openingQty: '', openingDate: D, ...o }).data;
+const item = (o) => validateItemForm({ sku: skuFor(o), unit: 'SACK', sackWeightKg: '50', priceC: '2800', costC: '2500', minStock: '', openingQty: '', openingDate: D, ...o }).data;
 
 before(async () => {
   env = await initializeTestEnvironment({ projectId: 'demo-rj-ims', firestore: { rules: fs.readFileSync('firebase/firestore.rules', 'utf8'), host: '127.0.0.1', port: 8085 } });
@@ -55,17 +57,20 @@ test('receive and edit with item expenses and credit price through the rules', a
   await assertFails(db.collection('expenses').add({ date: D, category: 'Restock', amountC: 100, note: 'x', restockId: rid, batchId, itemId: 5, status: 'ACTIVE', void: null, createdAt: new Date(), createdBy: OWNER.uid, updatedAt: new Date(), updatedBy: OWNER.uid }));
 });
 
-test('automatic SKUs, edits and back-fill through the rules; SKU counters never go back', async () => {
+test('D-094: typed SKUs, edits and the uniqueness check through the rules; SKU counters never go back', async () => {
   const a = adapterAs(OWNER);
-  const id = await assertSucceeds(createItem(a, actor, item({ name: 'Jasmine 25kg Sack', variety: 'Jasmine', sackWeightKg: '25' })));
+  const id = await assertSucceeds(createItem(a, actor, item({ name: 'Jasmine 25kg Sack', variety: 'Jasmine', sackWeightKg: '25', sku: 'rj-jas-001' })));
   assert.equal((await a.get('items', id)).sku, 'RJ-JAS-001');
+  await assert.rejects(createItem(a, actor, item({ name: 'Jasmine 50kg', variety: 'Jasmine', sku: 'RJ-JAS-001' })), (e) => e.code === 'DUPLICATE_SKU');
+  await assert.rejects(createItem(a, actor, item({ name: 'Jasmine 50kg', variety: 'Jasmine', sku: '' })), (e) => e.code === 'SKU_REQUIRED');
   await assertSucceeds(createItem(a, actor, item({ name: 'Jasmine 50kg', variety: 'Jasmine', sku: 'RJ-JAS-005' })));
   await assertSucceeds(updateItem(a, actor, id, item({ name: 'Jasmine 25kg Sack', variety: 'Jasmine', sackWeightKg: '25', sku: 'JAS-25' })));
-  await env.withSecurityRulesDisabled(async (ctx) => { await ctx.firestore().doc(`items/${id}`).update({ sku: '' }); });
-  await assertSucceeds(ensureSkus(a, actor));
-  assert.equal((await a.get('items', id)).sku, 'RJ-JAS-002');
+  assert.equal((await a.get('items', id)).sku, 'JAS-25');
+  await assert.rejects(updateItem(a, actor, id, item({ name: 'Jasmine 25kg Sack', variety: 'Jasmine', sackWeightKg: '25', sku: 'rj-jas-005' })), (e) => e.code === 'DUPLICATE_SKU');
   const db = dbAs(OWNER);
-  await assertSucceeds(db.doc('counters/sku-JAS').update({ next: 9 }));
+  await assertFails(db.doc(`items/${id}`).update({ sku: 'X'.repeat(31) }));
+  // counters made by earlier versions keep their rule
+  await assertSucceeds(db.doc('counters/sku-JAS').set({ next: 9 }));
   await assertFails(db.doc('counters/sku-JAS').update({ next: 4 }));
   await assertFails(db.doc('counters/sku-jas1').set({ next: 2 }));
 });

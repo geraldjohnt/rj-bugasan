@@ -6,7 +6,7 @@ import { Link, navigate } from '../../app/router.jsx';
 import { useOnline } from '../../app/useOnline.js';
 import { useQuery, errorMessage, actorOf } from '../../data/useData.js';
 import { useAuth, usePerm } from '../../auth/AuthContext.jsx';
-import { ensureBatches, ensureSkus } from '../../data/inventoryService.js';
+import { ensureBatches } from '../../data/inventoryService.js';
 import { displayPrice, uncoveredH, batchesOf } from '../../domain/batches.js';
 import { today } from '../../domain/dates.js';
 import { formatQty } from '../../domain/quantity.js';
@@ -24,13 +24,6 @@ export function useItems(adapter) {
   const online = useOnline();
   const { rows, error } = useQuery(adapter, 'items', { orderBy: [['nameLower', 'asc']] }, 'items-by-name');
   const tried = React.useRef(false);
-  const triedSku = React.useRef(false);
-  React.useEffect(() => {
-    // D-067: items made before automatic SKUs get one.
-    if (!rows || triedSku.current || !online || !auth || !auth.user || !rows.some((i) => !i.sku)) return;
-    triedSku.current = true;
-    ensureSkus(adapter, actorOf(auth.user)).catch(() => {});
-  }, [rows, online]);
   React.useEffect(() => {
     if (!rows || tried.current || !online || !auth || !auth.user || !rows.some((i) => uncoveredH(i) > 0)) return;
     tried.current = true;

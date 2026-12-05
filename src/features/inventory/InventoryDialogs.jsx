@@ -11,7 +11,7 @@ import { UNITS, parseQty, formatQty, qtyToPlain } from '../../domain/quantity.js
 import { formatMoney, centavosToPlain, parseMoney } from '../../domain/money.js';
 import { today } from '../../domain/dates.js';
 import {
-  validateItemForm, priceBelowCost, ADJUSTMENT_REASONS, ITEM_CATEGORIES, unitLabel, defaultKgCostC, stockStatus, sackWeightH,
+  normalizeSku, validateItemForm, priceBelowCost, ADJUSTMENT_REASONS, ITEM_CATEGORIES, unitLabel, defaultKgCostC, stockStatus, sackWeightH,
 } from '../../domain/inventory.js';
 import { createItem, updateItem, adjustStock, openSack, updateBatch } from '../../data/inventoryService.js';
 import { batchesOf, displayPrice } from '../../domain/batches.js';
@@ -60,13 +60,15 @@ export function ItemFormDialog({ open, onClose, adapter, item, items, onSaved })
 
   const set = (k) => (e) => { const v = e && e.target ? e.target.value : e; setForm((f) => ({ ...f, [k]: v })); if (errors[k]) setErrors((x) => ({ ...x, [k]: undefined })); };
   const existingNames = React.useMemo(() => new Set(items.filter((i) => i.status === 'ACTIVE' && (!item || i.id !== item.id)).map((i) => i.nameLower)), [items, item]);
+  // D-094: SKUs of every other item (archived too), for the duplicate check as you type.
+  const existingSkus = React.useMemo(() => new Set(items.filter((i) => i.sku && (!item || i.id !== item.id)).map((i) => normalizeSku(i.sku))), [items, item]);
   const sackOptions = items.filter((i) => i.unit === UNITS.SACK && i.status === 'ACTIVE' && (!i.linkedKgItemId || (item && i.linkedKgItemId === item.id)));
-  const preview = validateItemForm(form, { isNew, existingNames }).data;
+  const preview = validateItemForm(form, { isNew, existingNames, existingSkus }).data;
   const unitWord = form.unit === UNITS.SACK ? 'sacks' : 'kg';
 
   async function submit(e) {
     e.preventDefault();
-    const { data, errors: errs } = validateItemForm(form, { isNew, existingNames });
+    const { data, errors: errs } = validateItemForm(form, { isNew, existingNames, existingSkus });
     setErrors(errs);
     if (Object.keys(errs).length) { focusFirstError(formRef.current); return; }
     setBusy(true); setError(null);
@@ -104,7 +106,9 @@ export function ItemFormDialog({ open, onClose, adapter, item, items, onSaved })
             : <SelectField label="Linked sack item" value={form.linkedSackItemId} onChange={set('linkedSackItemId')} error={errors.linkedSackItemId}
                 help="Lets you open sacks of that item into this one."
                 options={[{ value: '', label: 'Not linked' }, ...sackOptions.map((s) => ({ value: s.id, label: `${s.name} (${s.sackWeightKg} kg)` }))]} />}
-          <TextField label="SKU" value={form.sku} onChange={set('sku')} error={errors.sku} help={item ? 'Leave blank to keep the current SKU.' : 'Leave blank for an automatic SKU (e.g. RJ-DIN-001).'} />
+          <TextField label="SKU" required value={form.sku} onChange={set('sku')}
+            error={errors.sku || (normalizeSku(form.sku) && existingSkus.has(normalizeSku(form.sku)) ? 'Another item already has this SKU.' : undefined)}
+            help="Type the item's code, e.g. RJ-DIN-001. Each item needs its own SKU." />
           <TextField label={`Cash price per ${form.unit === UNITS.SACK ? 'sack' : 'kg'} (default for new batches)`} required value={form.priceC} onChange={set('priceC')} error={errors.priceC} inputMode="decimal" prefix="₱" inputClassName="num"
             help="Pre-fills the price of new batches. Each batch keeps its own cash price (change it under Batches)." />
           <TextField label={`Credit price per ${form.unit === UNITS.SACK ? 'sack' : 'kg'}`} value={form.installmentPriceC} onChange={set('installmentPriceC')} error={errors.installmentPriceC} inputMode="decimal" prefix="₱" inputClassName="num"

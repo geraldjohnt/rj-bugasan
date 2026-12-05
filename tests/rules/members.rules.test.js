@@ -15,7 +15,7 @@ import { validateItemForm } from '../../src/domain/inventory.js';
 import { validateCustomerForm } from '../../src/domain/customers.js';
 import { validateSupplierForm, validateRestockForm, validateExpenseForm } from '../../src/domain/purchasing.js';
 import { validateEventForm } from '../../src/domain/calendar.js';
-import { createItem, updateItem, adjustStock, ensureBatches, ensureSkus } from '../../src/data/inventoryService.js';
+import { createItem, updateItem, adjustStock, ensureBatches } from '../../src/data/inventoryService.js';
 import { createCustomer, updateCustomer, setCustomerStatus, ensureWalkIn } from '../../src/data/customerService.js';
 import { createSale, cancelSale, updateFulfillment } from '../../src/data/salesService.js';
 import { recordPayment, voidPayment } from '../../src/data/paymentService.js';
@@ -23,6 +23,8 @@ import { createSupplier, createRestock, receiveRestock, cancelRestock, createExp
 import { createEvent, updateEvent, deleteEvent } from '../../src/data/calendarService.js';
 import { saveSalesSettings } from '../../src/data/settingsRepo.js';
 import { DEFAULT_SALES_SETTINGS } from '../../src/domain/sales.js';
+/** D-094: SKUs are typed by hand; tests derive a unique one from the item name. */
+const skuFor = (o = {}) => String(o.name || 'Dinorado 50kg Sack').toUpperCase().replace(/[^A-Z0-9]+/g, '-');
 
 let env;
 const OWNER = { uid: 'owner1', email: 'owner@example.com' };
@@ -59,7 +61,7 @@ async function seedMember(perms, o = {}) {
 }
 async function ownerData() {
   const a = adapterAs(OWNER);
-  const itemId = await createItem(a, ownerActor, validateItemForm({ name: 'Dinorado 50kg Sack', unit: 'SACK', sackWeightKg: '50', priceC: '2500', costC: '2200', minStock: '', openingQty: '10', openingDate: D }).data);
+  const itemId = await createItem(a, ownerActor, validateItemForm({ sku: 'DINORADO-50KG-SACK', name: 'Dinorado 50kg Sack', unit: 'SACK', sackWeightKg: '50', priceC: '2500', costC: '2200', minStock: '', openingQty: '10', openingDate: D }).data);
   const custId = await createCustomer(a, ownerActor, validateCustomerForm({ name: 'Aling Nena', type: 'Store', contactNumber: '0917 123 4567' }).data);
   await ensureWalkIn(a, ownerActor);
   return { itemId, custId };
@@ -131,7 +133,7 @@ test('Sales add: a member can sell (stock, counters, payment, customer summary) 
   await denied(cancelSale(a, mActor, r.saleId, 'x'));
   await denied(updateFulfillment(a, mActor, r.saleId, { fulfillment: 'DELIVERED', deliveryDate: D, notes: '' }));
   await denied(recordPayment(a, mActor, { saleId: r.saleId, date: TODAY, amountC: 1000, method: 'CASH' }, TODAY));
-  await denied(updateItem(a, mActor, itemId, validateItemForm({ name: 'Renamed', unit: 'SACK', sackWeightKg: '50', priceC: '2500', costC: '2200', minStock: '', openingQty: '' }).data));
+  await denied(updateItem(a, mActor, itemId, validateItemForm({ sku: 'RENAMED', name: 'Renamed', unit: 'SACK', sackWeightKg: '50', priceC: '2500', costC: '2200', minStock: '', openingQty: '' }).data));
   await denied(adjustStock(a, mActor, { itemId, direction: 'OUT', qtyH: 100, reason: 'Spillage', note: '', date: D }));
   await assertFails(dbAs(M).doc(`items/${itemId}`).update({ name: 'x', nameLower: 'x' }));
 });
@@ -155,12 +157,12 @@ test('Items: view only cannot write; add / edit / delete map to create / edit / 
   const { itemId } = await ownerData();
   await seedMember({ items: { view: true } });
   const a = adapterAs(M);
-  const form = (o) => validateItemForm({ name: 'Jasmine 25kg', unit: 'SACK', sackWeightKg: '25', priceC: '1500', costC: '1300', minStock: '', openingQty: '2', openingDate: D, ...o }).data;
+  const form = (o) => validateItemForm({ sku: skuFor({ name: 'Jasmine 25kg', ...o }), name: 'Jasmine 25kg', unit: 'SACK', sackWeightKg: '25', priceC: '1500', costC: '1300', minStock: '', openingQty: '2', openingDate: D, ...o }).data;
   await denied(createItem(a, mActor, form()));
   await assertSucceeds(dbAs(M).doc(`items/${itemId}`).get());
-  // first batches and SKUs are filled in by whoever opens the list (allowed for any active user)
+  // first batches are filled in by whoever opens the list (allowed for any active user); SKUs are not (D-094)
   await ensureBatches(a, mActor, D);
-  await ensureSkus(a, mActor);
+  await assertFails(dbAs(M).doc(`items/${itemId}`).update({ sku: 'HACK-1' }));
   await seedMember({ items: { add: true } });
   await createItem(a, mActor, form());
   await assertFails(dbAs(M).doc(`items/${itemId}`).update({ status: 'ARCHIVED' }));

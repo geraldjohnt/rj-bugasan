@@ -115,3 +115,6 @@ Planned tests: see TESTING_STRATEGY.md.
 | E2E on /build after D-093: phase15 (updated: Expenses stat ₱1,000, Expenses page has Trucking but not the item), restockExpenses, restocks, batches | PASS (12, 10, all, all) | 2026-12-03 | other suites not re-run (no change in their screens) |
 | Release 0.15.2 on minified /dist (`npm run verify:release`): unit 190, rules 73, dist smoke, all 16 E2E suites | PASS | 2026-12-03 | |
 | APK 0.15.2: `npm run apk` + `npm run test:apk` (starts, print/save bridges, same signing certificate as 0.8.1, 0.9.0, 0.15.1) | PASS | 2026-12-03 | Not yet installed on a phone (KI-026) |
+| D-094 manual SKU + D-095 Sales by batch: unit/service (SKU required/unique/upper-case in form and service, blank edit keeps, legacy item must type one; salesByBatch split/discount/cost/no-batch, splitByWeight, filterBatchRows) | PASS 193/193 | 2026-12-05 | `npm test` |
+| Security rules after D-094 (typed SKUs, DUPLICATE_SKU/SKU_REQUIRED, sku ≤ 30, view-only member cannot change sku) | PASS 73/73 | 2026-12-05 | `npm run test:rules` |
+| E2E on /build after D-094/D-095: inventory, phase15, reports, phase19, restockExpenses (updated) | PASS | 2026-12-05 | full 16-suite run: see next row |

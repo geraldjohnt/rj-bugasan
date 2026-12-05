@@ -132,20 +132,27 @@ await step('Collections search matches Care of', async () => {
   expect(t.includes('Aling Nena') && !t.includes('Josie Reyes') && !t.includes('Carmen Dela Cruz'), 'collections filter');
 });
 
-await step('Reports: Sales search by Care of keeps only those customers and shows a Care of column', async () => {
+await step('Reports: Sales search by Care of keeps only those customers\' batch rows; Cash shows a Care of column', async () => {
   await page.goto(url + '#/reports/sales' + wide);
   await page.waitForSelector('.toolbar input[type="search"]');
+  const allSales = Number(await page.locator('.stat:has(.stat-label:text-is("Sales")) .stat-value').innerText());
+  await search('Rodel');
+  await page.waitForSelector('text=Showing only matches for “Rodel”');
+  await page.waitForFunction((n) => { const v = document.querySelector('.stat-value'); return v && Number(v.textContent) < n && Number(v.textContent) >= 2; }, allSales);
+  expect(await page.locator('tbody tr').count() >= 1, 'batch rows for the matching sales');
+  await page.goto(url + '#/reports/cash' + wide);
   await search('Rodel');
   await page.waitForSelector('th:has-text("Care of")');
   const rows = await rowNames();
-  expect(rows.length >= 2 && rows.every((r) => (r.includes('Aling Nena') || r.includes('Mang Tonyo')) && r.includes('Rodel Bautista')), rows.join('|'));
-  await page.waitForSelector('text=Showing only matches for “Rodel”');
+  expect(rows.length >= 1 && rows.every((r) => (r.includes('Aling Nena') || r.includes('Mang Tonyo')) && r.includes('Rodel Bautista')), rows.join('|'));
+  await page.goto(url + '#/reports/sales' + wide);
   await search('zzz-nothing');
   await page.waitForSelector('text=No matches');
   await shot('04-report-sales');
 });
 
 await step('Reports: Care of column hidden when no shown row has one; P&L has no search', async () => {
+  await page.goto(url + '#/reports/cash' + wide);
   await search('Josie');
   await page.waitForSelector('tbody tr:has-text("Josie Reyes")');
   expect(!(await page.locator('th:has-text("Care of")').count()), 'care of column shown');
