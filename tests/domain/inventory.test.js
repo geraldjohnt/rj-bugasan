@@ -5,7 +5,7 @@ import {
   inventorySummary, defaultKgCostC, parseSackWeight,
 } from '../../src/domain/inventory.js';
 
-const form = (o = {}) => ({ name: 'Dinorado 50kg Sack', unit: 'SACK', sackWeightKg: '50', priceC: '3,250', costC: '2900.50', minStock: '5', openingQty: '20', openingDate: '2026-11-25', ...o });
+const form = (o = {}) => ({ name: 'Dinorado 50kg Sack', sku: 'RJ-DIN-001', unit: 'SACK', sackWeightKg: '50', priceC: '3,250', costC: '2900.50', minStock: '5', openingQty: '20', openingDate: '2026-11-25', ...o });
 
 test('item form: valid sack item parses money and quantities', () => {
   const { data, errors } = validateItemForm(form());
@@ -34,6 +34,16 @@ test('item form: required fields, whole sacks, duplicate names, kg decimals', ()
   assert.ok(r.errors.openingQty);
   r = validateItemForm(form({ costC: '-1' }));
   assert.match(r.errors.costC, /negative/);
+});
+
+test('D-094 item form: SKU is typed by hand, required, upper-cased and unique', () => {
+  assert.equal(validateItemForm(form({ sku: '' })).errors.sku, 'Required.');
+  assert.equal(validateItemForm(form({ sku: '   ' })).errors.sku, 'Required.');
+  assert.equal(validateItemForm(form({ sku: ' rj-din-001 ' })).data.sku, 'RJ-DIN-001');
+  assert.match(validateItemForm(form({ sku: 'RJ DIN' })).errors.sku, /letters/);
+  assert.match(validateItemForm(form({ sku: 'X'.repeat(31) })).errors.sku, /30/);
+  assert.match(validateItemForm(form({ sku: 'rj-din-001' }), { existingSkus: new Set(['RJ-DIN-001']) }).errors.sku, /already/);
+  assert.equal(validateItemForm(form({ sku: 'RJ-DIN-002' }), { existingSkus: new Set(['RJ-DIN-001']) }).errors.sku, undefined);
 });
 
 test('stock can never go negative; sacks stay whole (BR-014)', () => {

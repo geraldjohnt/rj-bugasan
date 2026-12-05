@@ -177,3 +177,38 @@ test('daily series, presets and CSV escaping (RQ-039)', () => {
   const csv = toCsv([{ header: 'Name', value: (r) => r.n }, { header: 'Amount', value: (r) => csvMoney(r.c) }], [{ n: 'Aling "Nena", Store', c: 123456 }, { n: 'B', c: -5 }]);
   assert.equal(csv, 'Name,Amount\r\n"Aling ""Nena"", Store",1234.56\r\nB,-0.05\r\n');
 });
+
+test('D-095 sales by batch: lines split over their batches, discount spread, totals add up, old lines per item', async () => {
+  const { salesByBatch, splitByWeight, filterBatchRows } = await import('../../src/domain/reports.js');
+  const b1 = { batchId: 'RJ-RS-SUP001-0001', date: '2026-11-01', unitCostC: 140000, priceC: 150000, source: 'RESTOCK', supplierName: 'Golden Grains' };
+  const b2 = { batchId: 'RJ-RS-SUP001-0002', date: '2026-11-05', unitCostC: 145000, priceC: 155000, source: 'RESTOCK', supplierName: 'Golden Grains' };
+  const sales = [
+    // 2 × 1,500 + 3 × 1,550 = 7,650 ; discount ₱150 → 7,500
+    { id: 'S1', status: 'ACTIVE', kind: 'SALE', saleDate: '2026-11-10', totalC: 750000 + 5000, chargesC: 5000, discountC: 15000,
+      lines: [{ itemId: 'i1', itemName: 'Dinorado 50kg Sack', unit: 'SACK', qtyH: 500, lineTotalC: 765000, costC: 715000,
+        batches: [{ ...b1, qtyH: 200 }, { ...b2, qtyH: 300 }] }] },
+    { id: 'S2', status: 'ACTIVE', kind: 'SALE', saleDate: '2026-11-11', totalC: 155000,
+      lines: [{ itemId: 'i1', itemName: 'Dinorado 50kg Sack', unit: 'SACK', qtyH: 100, lineTotalC: 155000, costC: 145000, batches: [{ ...b2, qtyH: 100 }] }] },
+    { id: 'S3', status: 'ACTIVE', kind: 'SALE', saleDate: '2026-11-12', totalC: 6800,
+      lines: [{ itemId: 'i2', itemName: 'Brown per KG', unit: 'KG', qtyH: 100, lineTotalC: 6800, unitCostC: 5800 }] },
+    { id: 'S4', status: 'CANCELLED', kind: 'SALE', saleDate: '2026-11-12', totalC: 155000,
+      lines: [{ itemId: 'i1', itemName: 'Dinorado 50kg Sack', unit: 'SACK', qtyH: 100, lineTotalC: 155000, costC: 145000, batches: [{ ...b2, qtyH: 100 }] }] },
+  ];
+  const rows = salesByBatch(sales, '2026-11-01', '2026-11-30');
+  assert.deepEqual(rows.map((r) => [r.itemName, r.batchId, r.qtyH, r.sales]), [
+    ['Brown per KG', null, 100, 1], ['Dinorado 50kg Sack', b1.batchId, 200, 1], ['Dinorado 50kg Sack', b2.batchId, 400, 2],
+  ]);
+  const [brown, r1, r2] = rows;
+  assert.equal(r1.revenueC + r2.revenueC, 750000 + 155000, 'item revenue after discount, charges left out');
+  assert.equal(r1.revenueC, 294118); // 7,500 × 3,000/7,650
+  assert.equal(r1.cogsC, 280000); assert.equal(r2.cogsC, 435000 + 145000);
+  assert.equal(r2.supplierName, 'Golden Grains'); assert.equal(r1.batchDate, '2026-11-01');
+  assert.equal(brown.revenueC, 6800); assert.equal(brown.cogsC, 5800); assert.equal(brown.profitC, 1000);
+  assert.deepEqual(splitByWeight(100, [1, 1, 1]), [34, 33, 33]);
+  assert.deepEqual(splitByWeight(-10, [1, 1]), [-5, -5]);
+  assert.deepEqual(splitByWeight(7, [0, 0]), [4, 3]);
+  assert.equal(splitByWeight(450000000, [15000 * 300000, 1]).reduce((a, x) => a + x, 0), 450000000);
+  assert.deepEqual(filterBatchRows(rows, '0002').map((r) => r.batchId), [b2.batchId]);
+  assert.equal(filterBatchRows(rows, 'some customer').length, 3);
+  assert.deepEqual(filterBatchRows(rows, 'rj-bro', new Map([['i2', 'RJ-BRO-001']])).map((r) => r.itemId), ['i2']);
+});

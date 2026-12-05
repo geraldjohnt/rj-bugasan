@@ -91,14 +91,21 @@ await step('KPI tiles link to the matching screens', async () => {
   expect(page.url().includes('#/collections/overdue'), page.url());
 });
 
-await step('Sales report (this month) matches the dashboard revenue; cancelled sales excluded', async () => {
+await step('Sales report (this month): one row per batch (D-095), matches the dashboard revenue; cancelled sales excluded', async () => {
   await report('sales');
   expect(near(money(await stat('Revenue')), kpi['Revenue this month']), 'revenue differs from dashboard');
-  const rows = await page.locator('.table tbody tr').count();
-  expect(rows === Number(await stat('Sales')), 'rows vs count');
+  await page.waitForSelector('th:text-is("Batch")');
+  const batches = await page.locator('.table tbody tr td:first-child').allInnerTexts();
+  expect(batches.length > 0 && new Set(batches.filter((b) => b !== 'No batch')).size === batches.filter((b) => b !== 'No batch').length, 'one row per batch: ' + batches.join('|'));
+  expect(batches.some((b) => /^RJ-RS-/.test(b)), 'batch ids shown: ' + batches.join('|'));
+  // batch rows add up to item revenue (revenue − other charges)
+  const foot = await page.locator('.table tfoot td').allInnerTexts();
+  const head = await page.locator('.table thead th').allInnerTexts();
+  const rowRev = money(foot[head.indexOf('Revenue')]);
+  await report('profit');
+  expect(near(rowRev, money(await stat('Revenue'))), `batch rows ${rowRev} vs item revenue`);
   await report('sales', `?from=${FROM}&to=${TODAY}`);
   await page.waitForSelector('.report-note:has-text("cancelled sale")');
-  expect(!(await page.isVisible('.table td:has-text("Carmen Dela Cruz")')), 'cancelled sale (Carmen) listed');
   await shot('61-report-sales');
 });
 
@@ -150,8 +157,8 @@ await step('Export CSV downloads the report with a header row and plain numbers'
   const text = fs.readFileSync(await dl.path(), 'utf8').replace(/^\ufeff/, '');
   const lines = text.trim().split(/\r\n/);
   // Phase 19 (D-085): sample customers have a Care of, so the Care of column follows Customer.
-  expect(lines[0] === 'Date,Sale,Customer,Care of,Terms,Payment,Other charges,Revenue,Cost,Gross profit,Balance', 'header: ' + lines[0]);
-  expect(lines.length === 1 + Number(await stat('Sales')), 'row count');
+  expect(lines[0] === 'Batch,Batch date,Item,SKU,Supplier / source,Quantity sold,Unit,Sales,Revenue,Cost,Gross profit,Margin', 'header: ' + lines[0]);
+  expect(lines.length === 1 + await page.locator('.table tbody tr').count(), 'row count');
   expect(/,\d+\.\d{2},/.test(lines[1]), 'money not plain: ' + lines[1]);
 });
 

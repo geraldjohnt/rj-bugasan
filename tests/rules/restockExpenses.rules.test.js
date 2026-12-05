@@ -38,7 +38,7 @@ beforeEach(async () => {
 
 test('receive with expenses, sell, then edit the fully received delivery through the rules', async () => {
   const a = adapterAs(OWNER);
-  const sackId = await createItem(a, actor, validateItemForm({ name: 'Dinorado 50kg Sack', unit: 'SACK', sackWeightKg: '50', priceC: '2800', costC: '2500', minStock: '', openingQty: '', openingDate: D }).data);
+  const sackId = await createItem(a, actor, validateItemForm({ sku: 'DINORADO-50KG-SACK', name: 'Dinorado 50kg Sack', unit: 'SACK', sackWeightKg: '50', priceC: '2800', costC: '2500', minStock: '', openingQty: '', openingDate: D }).data);
   const supId = await createSupplier(a, actor, validateSupplierForm({ name: 'Golden Grains' }).data);
   const items = { [sackId]: { id: sackId, ...(await a.get('items', sackId)) } };
   const rid = await createRestock(a, actor, validateRestockForm({ supplierId: supId, orderDate: D, lines: [{ itemId: sackId, qty: '150', unitCost: '2500' }] }, items).data);
@@ -70,7 +70,7 @@ test('receive with expenses, sell, then edit the fully received delivery through
 
 test('D-092: correct the received date of a fully received delivery through the rules', async () => {
   const a = adapterAs(OWNER);
-  const sackId = await createItem(a, actor, validateItemForm({ name: 'Dinorado 50kg Sack', unit: 'SACK', sackWeightKg: '50', priceC: '2800', costC: '2500', minStock: '', openingQty: '', openingDate: D }).data);
+  const sackId = await createItem(a, actor, validateItemForm({ sku: 'DINORADO-50KG-SACK', name: 'Dinorado 50kg Sack', unit: 'SACK', sackWeightKg: '50', priceC: '2800', costC: '2500', minStock: '', openingQty: '', openingDate: D }).data);
   const supId = await createSupplier(a, actor, validateSupplierForm({ name: 'Golden Grains' }).data);
   const items = { [sackId]: { id: sackId, ...(await a.get('items', sackId)) } };
   const rid = await createRestock(a, actor, validateRestockForm({ supplierId: supId, orderDate: '2026-11-20', lines: [{ itemId: sackId, qty: '10', unitCost: '2500' }] }, items).data);

@@ -1,18 +1,20 @@
 /*
  * Phase 15 services on the Mock adapter: per-item expense and credit price at receiving (D-065, D-066),
- * automatic SKUs (D-067).
+ * SKUs (D-067, typed by hand since D-094).
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createMockAdapter } from '../../src/data/mockAdapter.js';
-import { validateItemForm, skuCode, formatSku } from '../../src/domain/inventory.js';
+import { validateItemForm } from '../../src/domain/inventory.js';
 import { validateSupplierForm, validateRestockForm, expenseBreakdown, receiptExpensesC, restockExpensesC, restockItemExpensesC, expenseNameSuggestions, isRestockExpense, isOldItemRestockExpense } from '../../src/domain/purchasing.js';
-import { createItem, updateItem, ensureSkus } from '../../src/data/inventoryService.js';
+import { createItem, updateItem } from '../../src/data/inventoryService.js';
 import { createSupplier, createRestock, receiveRestock, editReceipt, voidExpense } from '../../src/data/purchasingService.js';
+/** D-094: SKUs are typed by hand; tests derive a unique one from the item name. */
+const skuFor = (o = {}) => String(o.name || 'Dinorado 50kg Sack').toUpperCase().replace(/[^A-Z0-9]+/g, '-');
 
 const actor = { uid: 'u1', displayName: 'Owner' };
 const D = '2026-11-10';
-const item = (o) => validateItemForm({ unit: 'SACK', sackWeightKg: '50', priceC: '2800', costC: '2500', minStock: '', openingDate: D, openingQty: '', ...o }).data;
+const item = (o) => validateItemForm({ sku: skuFor(o), unit: 'SACK', sackWeightKg: '50', priceC: '2800', costC: '2500', minStock: '', openingDate: D, openingQty: '', ...o }).data;
 
 async function setup() {
   const db = createMockAdapter();
@@ -119,7 +121,7 @@ test('sample data (D-025) covers Phase 15: SKUs, item expense, credit price from
   const asOf = '2026-11-28';
   await loadSampleData(db, actor, asOf);
   const items = await db.query('items', {});
-  assert.ok(items.every((i) => /^RJ-[A-Z]{3}-\d{3}$/.test(i.sku)), 'every sample item has an automatic SKU');
+  assert.ok(items.every((i) => /^RJ-[A-Z]{3}-\d{3}$/.test(i.sku)), 'every sample item has an SKU');
   assert.equal(items.find((i) => i.name === 'Dinorado 50kg Sack').sku, 'RJ-DIN-001');
   assert.equal(items.find((i) => i.name === 'Malagkit per KG').installmentPriceC, 8800);
   assert.ok((await db.query('restocks', {})).some((r) => (r.receipts || []).some((rc) => rc.lines.some((l) => l.expenseC === 25000))), 'a sample delivery has an item expense');

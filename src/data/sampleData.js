@@ -23,21 +23,24 @@ const P = (pesos) => Math.round(pesos * 100);
 
 // Phase 4 — items (payday = installment / pay-later price, D-046). linkTo = name of the sack item a per-kg item is linked to.
 const ITEMS = [
-  { name: 'Dinorado 50kg Sack', variety: 'Dinorado', category: 'Premium', unit: UNITS.SACK, sackWeightKg: 50, price: 3250, payday: 3500, cost: 2900, min: 5, opening: 20 },
-  { name: 'Dinorado per KG', variety: 'Dinorado', category: 'Premium', unit: UNITS.KG, linkTo: 'Dinorado 50kg Sack', price: 68, payday: 72, cost: 58, min: 25, opening: 40.5 },
-  { name: 'Jasmine 25kg Sack', variety: 'Jasmine', category: 'Premium', unit: UNITS.SACK, sackWeightKg: 25, price: 1650, payday: 1800, cost: 1450, min: 4, opening: 3 },
-  { name: 'Jasmine per KG', variety: 'Jasmine', category: 'Premium', unit: UNITS.KG, linkTo: 'Jasmine 25kg Sack', price: 70, payday: 75, cost: 58, min: 10, opening: 0 },
-  { name: 'Sinandomeng 50kg Sack', variety: 'Sinandomeng', category: 'Regular', unit: UNITS.SACK, sackWeightKg: 50, price: 2600, payday: 2800, cost: 2300, min: 5, opening: 12 },
-  { name: 'Sinandomeng per KG', variety: 'Sinandomeng', category: 'Regular', unit: UNITS.KG, linkTo: 'Sinandomeng 50kg Sack', price: 54, payday: 58, cost: 46, min: 25, opening: 55 },
-  { name: 'Malagkit per KG', variety: 'Malagkit', category: 'Glutinous', unit: UNITS.KG, price: 80, payday: 85, cost: 65, min: 10, opening: 8 },
-  { name: 'Brown Rice 25kg Sack', variety: 'Brown', category: 'Brown', unit: UNITS.SACK, sackWeightKg: 25, price: 1900, payday: 2050, cost: 1650, min: 2, opening: 6 },
-  { name: 'NFA Well-milled 50kg Sack', variety: 'NFA', category: 'Well-milled', unit: UNITS.SACK, sackWeightKg: 50, price: 2150, payday: 2320, cost: 1900, min: 3, opening: 0 },
+  { name: 'Dinorado 50kg Sack', sku: 'RJ-DIN-001', variety: 'Dinorado', category: 'Premium', unit: UNITS.SACK, sackWeightKg: 50, price: 3250, payday: 3500, cost: 2900, min: 5, opening: 20 },
+  { name: 'Dinorado per KG', sku: 'RJ-DIN-002', variety: 'Dinorado', category: 'Premium', unit: UNITS.KG, linkTo: 'Dinorado 50kg Sack', price: 68, payday: 72, cost: 58, min: 25, opening: 40.5 },
+  { name: 'Jasmine 25kg Sack', sku: 'RJ-JAS-001', variety: 'Jasmine', category: 'Premium', unit: UNITS.SACK, sackWeightKg: 25, price: 1650, payday: 1800, cost: 1450, min: 4, opening: 3 },
+  { name: 'Jasmine per KG', sku: 'RJ-JAS-002', variety: 'Jasmine', category: 'Premium', unit: UNITS.KG, linkTo: 'Jasmine 25kg Sack', price: 70, payday: 75, cost: 58, min: 10, opening: 0 },
+  { name: 'Sinandomeng 50kg Sack', sku: 'RJ-SIN-001', variety: 'Sinandomeng', category: 'Regular', unit: UNITS.SACK, sackWeightKg: 50, price: 2600, payday: 2800, cost: 2300, min: 5, opening: 12 },
+  { name: 'Sinandomeng per KG', sku: 'RJ-SIN-002', variety: 'Sinandomeng', category: 'Regular', unit: UNITS.KG, linkTo: 'Sinandomeng 50kg Sack', price: 54, payday: 58, cost: 46, min: 25, opening: 55 },
+  { name: 'Malagkit per KG', sku: 'RJ-MAL-001', variety: 'Malagkit', category: 'Glutinous', unit: UNITS.KG, price: 80, payday: 85, cost: 65, min: 10, opening: 8 },
+  { name: 'Brown Rice 25kg Sack', sku: 'RJ-BRO-001', variety: 'Brown', category: 'Brown', unit: UNITS.SACK, sackWeightKg: 25, price: 1900, payday: 2050, cost: 1650, min: 2, opening: 6 },
+  { name: 'NFA Well-milled 50kg Sack', sku: 'RJ-NFA-001', variety: 'NFA', category: 'Well-milled', unit: UNITS.SACK, sackWeightKg: 50, price: 2150, payday: 2320, cost: 1900, min: 3, opening: 0 },
 ];
 
 /** Returns { created, skipped, customers, sales, suppliers, restocks, expenses, events } counts. `asOf` = today's business date (tests pass a fixed one). */
 export async function loadSampleData(adapter, actor, asOf = today()) {
   const existing = await adapter.query('items', {});
   const byName = new Map(existing.map((i) => [i.nameLower, i.id]));
+  // D-094: SKUs are typed by hand and unique; a sample SKU already used by one of the owner's items gets a suffix.
+  const usedSkus = new Set(existing.filter((i) => i.sku).map((i) => String(i.sku).toUpperCase()));
+  const freeSku = (sku) => { let v = sku, n = 1; while (usedSkus.has(v)) v = `${sku}-S${n++}`; usedSkus.add(v); return v; };
   const ids = {};
   let created = 0, skipped = 0;
   const start = addDays(asOf, -90);
@@ -48,7 +51,7 @@ export async function loadSampleData(adapter, actor, asOf = today()) {
     ids[s.name] = await createItem(adapter, actor, {
       name: s.name, nameLower: key, variety: s.variety, category: s.category, unit: s.unit,
       sackWeightKg: s.sackWeightKg || null, linkedSackItemId: s.linkTo ? ids[s.linkTo] : null,
-      sku: '', description: '', priceC: P(s.price), installmentPriceC: s.payday ? P(s.payday) : null, costC: P(s.cost), minStockH: s.min * 100,
+      sku: freeSku(s.sku), description: '', priceC: P(s.price), installmentPriceC: s.payday ? P(s.payday) : null, costC: P(s.cost), minStockH: s.min * 100,
       openingQtyH: Math.round(s.opening * 100), openingDate: start,
     });
     created++;

@@ -64,7 +64,7 @@ await step('Sign in and load sample data', async () => {
   await toast('Sample data loaded');
 });
 
-await step('Items: every item has an automatic SKU (RJ-<variety>-NNN) and the list is searchable by SKU (D-067)', async () => {
+await step('Items: every item shows its SKU and the list is searchable by SKU (D-067, D-094)', async () => {
   await page.goto(url + '#/items');
   await page.waitForSelector('tr:has-text("Dinorado 50kg Sack") .sku:text-is("RJ-DIN-001")');
   expect(await page.locator('th:text-is("Credit price")').count() === 1, 'Credit price column (renamed from Payday, D-066)');
@@ -75,7 +75,7 @@ await step('Items: every item has an automatic SKU (RJ-<variety>-NNN) and the li
   await shot('01-items-sku');
 });
 
-await step('Item form: a used SKU is refused; blank gets an automatic one', async () => {
+await step('Item form: SKU is required and typed by hand; a used SKU is refused (D-094)', async () => {
   await page.goto(url + '#/items');
   await page.click('.page-header button:has-text("Add item")');
   await field('Item name').fill('Dinorado 25kg Sack');
@@ -83,14 +83,17 @@ await step('Item form: a used SKU is refused; blank gets an automatic one', asyn
   await field('Sack weight').fill('25');
   await field('Cash price').fill('1700');
   await field('Cost per').fill('1500');
-  await field('SKU').fill('rj-din-001');
   await page.click('.dialog-footer button:has-text("Add item")');
-  await page.waitForSelector('.dialog .field-error:has-text("already has SKU RJ-DIN-001")');
-  await field('SKU').fill('');
+  await page.waitForSelector('.dialog .field:has(.field-label:has-text("SKU")) .field-error:has-text("Required.")');
+  await field('SKU').fill('rj-din-001');
+  await page.waitForSelector('.dialog .field-error:has-text("Another item already has this SKU")');
+  await page.click('.dialog-footer button:has-text("Add item")');
+  expect(await page.isVisible('.dialog'), 'saved with a used SKU');
+  await field('SKU').fill('rj-din-25');
   await page.click('.dialog-footer button:has-text("Add item")');
   await toast('added');
   await page.goto(url + '#/items');
-  await page.waitForSelector('tr:has-text("Dinorado 25kg Sack") .sku:text-is("RJ-DIN-003")');
+  await page.waitForSelector('tr:has-text("Dinorado 25kg Sack") .sku:text-is("RJ-DIN-25")');
 });
 
 await step('Restock order: the item picker shows and searches the SKU', async () => {

@@ -63,6 +63,7 @@ await step('Add item: required fields are validated', async () => {
 
 await step('Add sack item with opening stock → item page shows stock and history', async () => {
   await field('Item name').fill('Test Dinorado 50kg Sack');
+  await field('SKU').fill('t-din-50');
   await field('Variety').fill('Dinorado');
   await field('Cash price').fill('2,500');
   await field('Cost per').fill('2200');
@@ -81,6 +82,9 @@ await step('Add per-kg item linked to the sack (no opening stock → Out of stoc
   await page.click('.page-header button:has-text("Add item")');
   await page.click('.dialog .segmented-option:has-text("Kilo")');
   await field('Item name').fill('Test Dinorado per KG');
+  await field('SKU').fill('T-DIN-50');
+  await page.waitForSelector('.dialog .field-error:has-text("Another item already has this SKU")'); // D-094: checked as you type
+  await field('SKU').fill('T-DIN-KG');
   await field('Linked sack item').selectOption({ label: 'Test Dinorado 50kg Sack (50 kg)' });
   await field('Cash price').fill('50');
   await field('Cost per').fill('60');
@@ -95,6 +99,7 @@ await step('Duplicate active item name is rejected', async () => {
   await page.goto(url + '#/items');
   await page.click('.page-header button:has-text("Add item")');
   await field('Item name').fill('test dinorado per kg');
+  await field('SKU').fill('T-DIN-KG2');
   await field('Cash price').fill('1');
   await field('Cost per').fill('1');
   await page.click('.dialog-footer button:has-text("Add item")');

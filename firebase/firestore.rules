@@ -126,6 +126,7 @@ service cloud.firestore {
         && d.unit in ['SACK', 'KG']
         && nonNegInt(d.qtyH) && nonNegInt(d.priceC) && nonNegInt(d.costC) && nonNegInt(d.minStockH)
         && (!('installmentPriceC' in d) || d.installmentPriceC == null || nonNegInt(d.installmentPriceC))
+        && (!('sku' in d) || d.sku == null || (d.sku is string && d.sku.size() <= 30))
         // Phase 13 (D-050): open stock batches, oldest first, kept on the item (Σ batches ≤ qtyH is kept by the client).
         && (!('batches' in d) || d.batches == null || (d.batches is list && d.batches.size() <= 150))
         && (d.unit == 'KG' || (d.qtyH % 100 == 0 && d.sackWeightKg is number && d.sackWeightKg > 0))
@@ -139,9 +140,10 @@ service cloud.firestore {
         || (can('items', 'delete') && keysChanged().hasOnly(['status', 'updatedAt', 'updatedBy']))
         // Phase 18: stock side of sales, cancellations and deliveries (KI-041: amounts are kept by the app).
         || ((can('sales', 'add') || can('sales', 'delete') || can('restocks', 'edit'))
-            && keysChanged().hasOnly(['qtyH', 'batches', 'costC', 'priceC', 'installmentPriceC', 'sku', 'updatedAt', 'updatedBy']))
-        // Automatic first batches (D-055) and SKUs (D-067) are filled in by whoever opens the list.
-        || (isActive() && keysChanged().hasOnly(['batches', 'sku', 'updatedAt', 'updatedBy']))
+            && keysChanged().hasOnly(['qtyH', 'batches', 'costC', 'priceC', 'installmentPriceC', 'updatedAt', 'updatedBy']))
+        // Automatic first batches (D-055) are filled in by whoever opens the list. SKUs are typed by hand (D-094),
+        // so only Items → Edit changes them.
+        || (isActive() && keysChanged().hasOnly(['batches', 'updatedAt', 'updatedBy']))
       );
       allow delete: if false;                // BR-018: items are archived, never deleted
     }

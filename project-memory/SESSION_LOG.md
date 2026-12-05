@@ -199,3 +199,12 @@
 - **Tests:** unit 190/190, rules 73/73, E2E phase15 12/12, restockExpenses 10/10, restocks and batches pass on `/build`. Then asked for PR + merge, then also the APK.
 - **Release 0.15.2:** merged main into the branch, `npm run release` + `npm run verify:release` passed (unit 190, rules 73, dist smoke, 16 E2E suites on `/dist`). APK `rj-ims-0.15.2.apk` built, `npm run test:apk` PASS (same certificate as all earlier APKs). PR created and merged.
 - **Next:** owner re-publishes rules and voids older item expenses if wanted (FIREBASE_SETUP "D-093", KI-047); installs the 0.15.2 APK.
+
+## 2026-12-05 — Session 21: manual SKU, Sales report by batch
+- **Request:** "SKU should be editable and inputted manually. But still have a checking to ensure that SKUs are unique. Then in Report → Sales, display rows per batch."
+- **Asked (click options):** SKU required or optional → **required**; Sales rows per sale × item × batch or **grouped by batch** → grouped by batch. Recorded as D-094, D-095.
+- **Done:** see CHANGELOG 2026-12-05 and IMPLEMENTATION_NOTES. Automatic SKU code and back-fill removed; duplicate check as you type plus in the service; rules tightened (KI-048). Sales report rebuilt on `salesByBatch`; SKU and Unit are CSV-only columns so the table fits better.
+- **Tests changed (intended):** every service/rules test now types an SKU (derived from the item name); phase15 rules/E2E test typed SKUs instead of automatic ones; members rules test checks a view-only member can no longer change an SKU; reports E2E checks batch rows and the new CSV header; phase19 E2E checks the Care of column on Cash collected (the Sales report has no customer column now); inventory E2E checks the duplicate warning as you type.
+- Full E2E run on `/build`: 16/16 suites (phase20 first failed only because `/build` still showed 0.15.2 after the version bump; passed after a rebuild).
+- Owner asked for PR + merge → version 0.16.0, `npm run release`, `npm run verify:release` passed (unit 193, rules 73, dist smoke, 16 E2E). PR created and merged.
+- **Next:** owner re-publishes rules (FIREBASE_SETUP "D-094 / D-095", KI-048).

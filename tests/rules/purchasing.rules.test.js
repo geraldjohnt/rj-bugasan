@@ -41,7 +41,7 @@ beforeEach(async () => {
 
 async function setup() {
   const a = adapterAs(OWNER);
-  const sackId = await createItem(a, actor, validateItemForm({ name: 'Dinorado 50kg Sack', unit: 'SACK', sackWeightKg: '50', priceC: '3250', costC: '2900', minStock: '', openingQty: '2', openingDate: D }).data);
+  const sackId = await createItem(a, actor, validateItemForm({ sku: 'DINORADO-50KG-SACK', name: 'Dinorado 50kg Sack', unit: 'SACK', sackWeightKg: '50', priceC: '3250', costC: '2900', minStock: '', openingQty: '2', openingDate: D }).data);
   const supId = await createSupplier(a, actor, validateSupplierForm({ name: 'Golden Grains' }).data);
   const items = { [sackId]: { id: sackId, ...(await a.get('items', sackId)) } };
   const order = (qty) => validateRestockForm({ supplierId: supId, orderDate: D, expectedDate: '', notes: '', lines: [{ itemId: sackId, qty: String(qty), unitCost: '2900' }] }, items).data;

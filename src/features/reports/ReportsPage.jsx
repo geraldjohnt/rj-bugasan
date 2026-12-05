@@ -21,8 +21,9 @@ import { ALL_EXPENSE_CATEGORIES } from '../../domain/purchasing.js';
 import {
   presets, monthBounds, periodLabel, salesSummary, profitByItem, profitAndLoss, cashCollected, receivablesAging, inventoryValuation,
   movementReport, restocksBySupplier, AGING, AGING_LABELS, METHOD_ORDER, formatPct, toCsv, csvMoney, csvQty, saleCostC,
-  filterReportData, filterItemRows, csvLine,
+  filterReportData, filterItemRows, csvLine, salesByBatch, filterBatchRows, marginBp,
 } from '../../domain/reports.js';
+import { BATCH_SOURCE_LABELS } from '../../domain/batches.js';
 import { matchesCustomer, careOfName } from '../../domain/customers.js';
 import { usePrint, useBusiness } from '../sales/Print.jsx';
 import { usePerm } from '../../auth/AuthContext.jsx';
@@ -42,7 +43,7 @@ export const REPORTS = [
  * Phase 18 (D-079): without "See costs & profit" the cost-only reports are hidden and the others lose their
  * cost, profit and value columns and figures (screen, print and CSV alike).
  */
-const COST_COLUMNS = { sales: ['cogs', 'profit'], movements: ['v', 'in', 'out'], restocks: ['v'] };
+const COST_COLUMNS = { sales: ['cogs', 'profit', 'm'], movements: ['v', 'in', 'out'], restocks: ['v'] };
 const COST_STATS = /profit|cost|loss|value/i;
 export function hideCosts(tab, report) {
   if (!report) return report;
@@ -69,15 +70,23 @@ export function downloadText(filename, text, type = 'text/csv;charset=utf-8') {
 }
 
 /* Each report: data needs + build(data, range) → { stats: [[label, value]], sections: [{ title, columns, rows, footer, csv }] }.
- * columns: [{ key, header, align, render(row), csv(row) }] — csv() gives the plain value for export. */
+ * columns: [{ key, header, align, render(row), csv(row), csvOnly }] — csv() gives the plain value for export; csvOnly
+ * columns are left off the screen and the printout (see onScreen). */
 const money = (k) => ({ align: 'right', render: (r) => formatMoney(r[k]), csv: (r) => csvMoney(r[k]) });
+
+/** A section without its csvOnly columns (and their footer cells), for the screen and the printout. */
+const onScreen = (sec) => {
+  if (!sec.columns.some((c) => c.csvOnly)) return sec;
+  const keep = sec.columns.map((c) => !c.csvOnly);
+  return { ...sec, columns: sec.columns.filter((c, i) => keep[i]), footer: sec.footer ? sec.footer.filter((f, i) => keep[i]) : sec.footer };
+};
 
 /** D-067: an item's SKU from the loaded items ('' when unknown). */
 const skuOf = (d, itemId) => { const i = (d.items || []).find((x) => x.id === itemId); return (i && i.sku) || ''; };
 
 /** What each report's Search looks in (placeholder text). */
 const SEARCH_HINTS = {
-  sales: 'Customer, care of, company, sale no. or item', cash: 'Customer, care of, company, payment or sale no.',
+  sales: 'Customer, care of, company, sale no., item, SKU or batch', cash: 'Customer, care of, company, payment or sale no.',
   aging: 'Customer, care of, company or sale no.', profit: 'Item name or SKU', inventory: 'Item name or SKU',
   movements: 'Item name, SKU or reason', restocks: 'Supplier or order no.',
 };
@@ -107,26 +116,35 @@ export function addCareOfColumn(tab, report, customersById) {
 function buildReport(tab, data, from, to, now, search = '', ctx = {}) {
   const d = filterReportData(tab, data, search, ctx);
   if (tab === 'sales') {
+    // D-095: one row per stock batch, summed over the sales of the period.
     const s = salesSummary(d.sales, from, to);
-    const rows = s.rows.slice().sort((a, b) => (a.saleDate < b.saleDate ? -1 : a.saleDate > b.saleDate ? 1 : a.id.localeCompare(b.id))).map((x) => ({ ...x, chargesC0: x.chargesC || 0, cogs: saleCostC(x), profit: x.totalC - saleCostC(x) }));
+    const rows = filterBatchRows(salesByBatch(d.sales, from, to), search, ctx.skuById);
+    const t = rows.reduce((a, r) => ({ rev: a.rev + r.revenueC, cogs: a.cogs + r.cogsC }), { rev: 0, cogs: 0 });
+    const srcOf = (r) => (r.batchId ? (r.supplierName || BATCH_SOURCE_LABELS[r.source] || '') : '');
     return {
       stats: [['Sales', s.count], ['Revenue', formatMoney(s.revenueC)], ['Gross profit', `${formatMoney(s.grossProfitC)} (${formatPct(s.marginBp)})`], ['Still to collect', formatMoney(s.balanceC)]],
-      note: [s.cancelledCount ? `${s.cancelledCount} cancelled sale(s) in this period are not counted.` : null, s.chargesC ? `Revenue includes ${formatMoney(s.chargesC)} of other charges (delivery fee …).` : null].filter(Boolean).join(' ') || null,
+      note: [
+        'One row per stock batch. A sale that took stock from two batches counts in both rows; its discount is spread over them.',
+        s.cancelledCount ? `${s.cancelledCount} cancelled sale(s) in this period are not counted.` : null,
+        s.chargesC ? `Other charges (${formatMoney(s.chargesC)}, delivery fee …) are in the Revenue figure above but not in the batch rows.` : null,
+      ].filter(Boolean).join(' '),
       sections: [{
-        title: 'Sales', rows,
+        title: 'Sales by batch', rows,
         columns: [
-          { key: 'date', header: 'Date', render: (r) => formatDate(r.saleDate), csv: (r) => r.saleDate },
-          { key: 'id', header: 'Sale', render: (r) => <Link to={`/sales/${r.id}`}>{r.id}</Link>, csv: (r) => r.id },
-          { key: 'cust', header: 'Customer', className: 'wrap', render: (r) => r.customerName, csv: (r) => r.customerName },
-          { key: 'terms', header: 'Terms', render: (r) => TERMS_LABELS[r.terms], csv: (r) => TERMS_LABELS[r.terms] },
-          { key: 'pay', header: 'Payment', render: (r) => PAYMENT_STATUS_LABELS[r.paymentStatus] || '', csv: (r) => PAYMENT_STATUS_LABELS[r.paymentStatus] || '' },
-          { key: 'chg', header: 'Other charges', ...money('chargesC0') },
-          { key: 'total', header: 'Revenue', ...money('totalC') },
-          { key: 'cogs', header: 'Cost', ...money('cogs') },
-          { key: 'profit', header: 'Gross profit', ...money('profit') },
-          { key: 'bal', header: 'Balance', ...money('balanceC') },
+          { key: 'batch', header: 'Batch', render: (r) => (r.batchId ? <span className="sku">{r.batchId}</span> : <span className="muted">No batch</span>), csv: (r) => r.batchId || '' },
+          { key: 'bdate', header: 'Batch date', render: (r) => (r.batchDate ? formatDate(r.batchDate) : '—'), csv: (r) => r.batchDate || '' },
+          { key: 'item', header: 'Item', className: 'wrap', render: (r) => <><Link to={`/items/${r.itemId}`}>{r.itemName}</Link>{skuOf(d, r.itemId) && <span className="cell-sub sku">{skuOf(d, r.itemId)}</span>}</>, csv: (r) => r.itemName },
+          { key: 'sku', header: 'SKU', csvOnly: true, render: (r) => skuOf(d, r.itemId), csv: (r) => skuOf(d, r.itemId) },
+          { key: 'src', header: 'Supplier / source', className: 'wrap', render: (r) => srcOf(r) || '—', csv: (r) => srcOf(r) },
+          { key: 'qty', header: 'Quantity sold', align: 'right', render: (r) => formatQty(r.qtyH, r.unit), csv: (r) => csvQty(r.qtyH) },
+          { key: 'unit', header: 'Unit', csvOnly: true, render: (r) => (r.unit === 'SACK' ? 'sack' : 'kg'), csv: (r) => (r.unit === 'SACK' ? 'sack' : 'kg') },
+          { key: 'n', header: 'Sales', align: 'right', render: (r) => r.sales, csv: (r) => r.sales },
+          { key: 'rev', header: 'Revenue', ...money('revenueC') },
+          { key: 'cogs', header: 'Cost', ...money('cogsC') },
+          { key: 'profit', header: 'Gross profit', ...money('profitC') },
+          { key: 'm', header: 'Margin', align: 'right', render: (r) => formatPct(r.marginBp), csv: (r) => (r.marginBp === null ? '' : (r.marginBp / 100).toFixed(2)) },
         ],
-        footer: ['Total', '', '', '', '', formatMoney(s.chargesC), formatMoney(s.revenueC), formatMoney(s.cogsC), formatMoney(s.grossProfitC), formatMoney(s.balanceC)],
+        footer: ['Total', '', '', '', '', '', '', '', formatMoney(t.rev), formatMoney(t.cogs), formatMoney(t.rev - t.cogs), formatPct(marginBp(t.rev - t.cogs, t.rev))],
       }],
     };
   }
@@ -321,7 +339,7 @@ function ReportDoc({ business, title, period, report, search }) {
         <div className="doc-title-block"><div className="doc-title">{title}</div><div>{period}</div>{search && <div className="doc-search">Search: {search}</div>}<div>Printed {formatDate(today())}</div></div>
       </header>
       <div className="doc-meta">{report.stats.map(([l, v]) => <div key={l}><span>{l}</span>{v}</div>)}</div>
-      {report.sections.map((s) => (
+      {report.sections.map(onScreen).map((s) => (
         <section key={s.title}>
           {report.sections.length > 1 && <h3 className="doc-subtitle">{s.title}</h3>}
           <table className="doc-table">
@@ -402,7 +420,7 @@ export function ReportsPage({ adapter, tab: tabParam, query }) {
         <div className="stat-strip">{report.stats.map(([l, v]) => <div className="stat" key={l}><div className="stat-label">{l}</div><div className="stat-value">{v}</div></div>)}</div>
         {search && <p className="small report-note">Showing only matches for “{search}”; the figures above count these rows only.</p>}
         {report.note && <p className="muted small report-note">{report.note}</p>}
-        {report.sections.map((s) => (
+        {report.sections.map(onScreen).map((s) => (
           <Panel key={s.title} title={s.title} flush>
             <DataTable caption={s.title} columns={s.columns} rows={s.rows} rowClassName={s.rowClassName} footer={s.rows.length ? s.footer : null}
               empty={search

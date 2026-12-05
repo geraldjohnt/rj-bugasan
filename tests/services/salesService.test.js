@@ -17,6 +17,8 @@ import { recordPayment, voidPayment, reviseSchedule } from '../../src/data/payme
 import { outstandingOf } from '../../src/domain/allocation.js';
 import { buildStatement } from '../../src/domain/collections.js';
 import { loadSampleData } from '../../src/data/sampleData.js';
+/** D-094: SKUs are typed by hand; tests derive a unique one from the item name. */
+const skuFor = (o = {}) => String(o.name || 'Dinorado 50kg Sack').toUpperCase().replace(/[^A-Z0-9]+/g, '-');
 
 const actor = { uid: 'u1', displayName: 'Owner' };
 const D = '2026-11-12';
@@ -24,7 +26,7 @@ const TODAY = '2026-11-25';
 
 async function setup() {
   const db = createMockAdapter();
-  const item = (o) => validateItemForm({ unit: 'SACK', sackWeightKg: '50', priceC: '2500', costC: '2200', minStock: '', openingDate: D, ...o }).data;
+  const item = (o) => validateItemForm({ sku: skuFor(o), unit: 'SACK', sackWeightKg: '50', priceC: '2500', costC: '2200', minStock: '', openingDate: D, ...o }).data;
   const sackId = await createItem(db, actor, item({ name: 'Dinorado 50kg Sack', openingQty: '10' }));
   const kgId = await createItem(db, actor, item({ name: 'Dinorado per KG', unit: 'KG', priceC: '55', costC: '44', openingQty: '20' }));
   const { data } = validateCustomerForm({ name: 'Aling Nena', type: 'Store', contactNumber: '0917 123 4567', creditLimit: '5000' });
@@ -94,7 +96,7 @@ test('walk-in cannot leave a balance; quantity cannot exceed stock (across lines
 
 test('concurrent sales of the last sack: exactly one succeeds, IDs never duplicate', async () => {
   const { db, kgId } = await setup();
-  const id = await createItem(db, actor, validateItemForm({ name: 'Last Sack', unit: 'SACK', sackWeightKg: '25', priceC: '1', costC: '1', openingQty: '1', openingDate: D }).data);
+  const id = await createItem(db, actor, validateItemForm({ sku: 'LAST-SACK', name: 'Last Sack', unit: 'SACK', sackWeightKg: '25', priceC: '1', costC: '1', openingQty: '1', openingDate: D }).data);
   const res = await Promise.allSettled([1, 2, 3].map(() => run(db, sale({ lines: [{ itemId: id, qtyH: 100, unitPriceC: 100 }] }))));
   assert.equal(res.filter((r) => r.status === 'fulfilled').length, 1);
   assert.ok(res.filter((r) => r.status === 'rejected').every((r) => r.reason.code === 'NEGATIVE_STOCK'));

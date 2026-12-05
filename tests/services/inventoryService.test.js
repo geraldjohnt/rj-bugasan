@@ -6,11 +6,13 @@ import {
   createItem, updateItem, setItemStatus, adjustStock, openSack, createCount, saveCountDraft, finalizeCount, discardCount,
 } from '../../src/data/inventoryService.js';
 import { loadSampleData } from '../../src/data/sampleData.js';
+/** D-094: SKUs are typed by hand; tests derive a unique one from the item name. */
+const skuFor = (o = {}) => String(o.name || 'Dinorado 50kg Sack').toUpperCase().replace(/[^A-Z0-9]+/g, '-');
 
 const actor = { uid: 'u1', displayName: 'Owner' };
 const D = '2026-11-25';
 const itemData = (o = {}) => {
-  const { data, errors } = validateItemForm({ name: 'Dinorado 50kg Sack', unit: 'SACK', sackWeightKg: '50', priceC: '3250', costC: '2900', minStock: '5', openingQty: '10', openingDate: D, ...o });
+  const { data, errors } = validateItemForm({ sku: skuFor(o), name: 'Dinorado 50kg Sack', unit: 'SACK', sackWeightKg: '50', priceC: '3250', costC: '2900', minStock: '5', openingQty: '10', openingDate: D, ...o });
   assert.deepEqual(errors, {});
   return data;
 };
@@ -179,4 +181,23 @@ test('credit (payday) price is stored, can be cleared, and its changes are logge
   await db.update('items', legacy, { installmentPriceC: undefined });
   const r = await updateItem(db, actor, legacy, itemData({ name: 'Legacy 25kg Sack', openingQty: '' }));
   assert.equal(r.changed, false);
+});
+
+test('D-094: SKU is typed by hand, required and unique (case-insensitive, archived items too); blank on edit keeps it', async () => {
+  const db = createMockAdapter();
+  await assert.rejects(createItem(db, actor, { ...itemData(), sku: '' }), (e) => e.code === 'SKU_REQUIRED' && e.details.field === 'sku');
+  const id = await createItem(db, actor, itemData({ sku: 'rj-din-001' }));
+  assert.equal((await db.get('items', id)).sku, 'RJ-DIN-001');
+  await assert.rejects(createItem(db, actor, itemData({ name: 'Other Sack', sku: 'RJ-DIN-001' })), (e) => e.code === 'DUPLICATE_SKU');
+  await setItemStatus(db, actor, id, 'ARCHIVED');
+  await assert.rejects(createItem(db, actor, itemData({ name: 'Other Sack', sku: 'Rj-Din-001' })), (e) => e.code === 'DUPLICATE_SKU');
+  const other = await createItem(db, actor, itemData({ name: 'Other Sack', sku: 'RJ-OTH-001' }));
+  await assert.rejects(updateItem(db, actor, other, { ...itemData({ name: 'Other Sack' }), sku: 'rj-din-001' }), (e) => e.code === 'DUPLICATE_SKU');
+  await updateItem(db, actor, other, { ...itemData({ name: 'Other Sack', priceC: '3300' }), sku: '' });
+  assert.equal((await db.get('items', other)).sku, 'RJ-OTH-001');
+  await updateItem(db, actor, other, itemData({ name: 'Other Sack', sku: 'oth-50' }));
+  assert.equal((await db.get('items', other)).sku, 'OTH-50');
+  // an old item without an SKU must get one typed on its next edit
+  await db.runTransaction(async (tx) => { tx.update('items', other, { sku: '' }); });
+  await assert.rejects(updateItem(db, actor, other, { ...itemData({ name: 'Other Sack' }), sku: '' }), (e) => e.code === 'SKU_REQUIRED');
 });

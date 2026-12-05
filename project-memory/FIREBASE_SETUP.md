@@ -76,6 +76,11 @@ Do steps 1–3 in one sitting: until the owner exists, the first person to compl
 7. **Check on the store PC** (Edge/Chrome/Firefox): sign in, one sale, one receipt print, one CSV export, one backup download (KI-009, KI-015, KI-019, KI-021).
 8. Hand the client the `/dist` folder (zip) or the GitHub Pages link, plus `guide.html` (also in the app's user menu → User guide).
 
+## D-094 / D-095 — SKUs typed by hand, Sales report by batch (owner)
+1. Re-publish the rules once this is released: `npm run deploy:rules` (or paste `firebase/firestore.rules` → Publish). No new indexes. Without this nothing breaks; the server is just less strict about SKUs (KI-048).
+2. Items → Add item: the SKU is now required; type one that is already used and the form warns. Items that never got an SKU must get one the next time you edit them.
+3. Reports → Sales: check the rows per batch against Items → (item) → Batches.
+
 ## D-093 — item expenses stay on the restock (owner)
 1. Re-publish the rules: `npm run deploy:rules` (or paste `firebase/firestore.rules` in the console and Publish).
 2. On the Expenses page, filter Category = Restock: rows marked "item expense" were saved by older versions. Void the ones you no longer want counted in net profit.

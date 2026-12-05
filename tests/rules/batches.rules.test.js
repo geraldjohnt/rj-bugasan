@@ -14,6 +14,8 @@ import { validateSupplierForm, validateRestockForm } from '../../src/domain/purc
 import { createItem, openSack, updateBatch, ensureBatches, adjustStock } from '../../src/data/inventoryService.js';
 import { createSupplier, createRestock, receiveRestock, ensureSupplierCodes } from '../../src/data/purchasingService.js';
 import { createSale, cancelSale } from '../../src/data/salesService.js';
+/** D-094: SKUs are typed by hand; tests derive a unique one from the item name. */
+const skuFor = (o = {}) => String(o.name || 'Dinorado 50kg Sack').toUpperCase().replace(/[^A-Z0-9]+/g, '-');
 
 let env;
 const OWNER = { uid: 'owner1', email: 'owner@example.com' };
@@ -37,7 +39,7 @@ beforeEach(async () => {
 
 test('restock receipt, sale with charges, cancel, open sack, batch edit — all pass the rules', async () => {
   const a = adapterAs(OWNER);
-  const f = (o) => validateItemForm({ unit: 'SACK', sackWeightKg: '50', priceC: '1500', costC: '1400', minStock: '', openingDate: D, ...o }).data;
+  const f = (o) => validateItemForm({ sku: skuFor(o), unit: 'SACK', sackWeightKg: '50', priceC: '1500', costC: '1400', minStock: '', openingDate: D, ...o }).data;
   const sackId = await createItem(a, actor, f({ name: 'Dinorado 50kg Sack', openingQty: '1' }));
   await createItem(a, actor, f({ name: 'Dinorado per KG', unit: 'KG', priceC: '35', costC: '30', openingQty: '', linkedSackItemId: sackId }));
   const supId = await createSupplier(a, actor, validateSupplierForm({ name: 'Golden Grains' }).data);

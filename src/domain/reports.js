@@ -98,6 +98,57 @@ export function profitByItem(sales, from, to) {
     .sort((a, b) => b.profitC - a.profitC || a.itemName.localeCompare(b.itemName));
 }
 
+/**
+ * D-095: sales grouped by stock batch over the period. Each sale line is split over the batches it took stock from
+ * (D-050): revenue (after the sale discount) in proportion to qty × the batch's cash price, cost at each batch's own
+ * cost. Lines stored without batches (older sales) are grouped per item as "no batch". Other charges are not item
+ * revenue and are left out. Returns rows [{ id, batchId, itemId, itemName, unit, batchDate, source, supplierName,
+ * unitCostC, qtyH, revenueC, cogsC, profitC, marginBp, sales }], by item name, then batch date, then batch id.
+ */
+export function salesByBatch(sales, from, to) {
+  const map = new Map();
+  for (const s of sales) {
+    if (!isRevenueSale(s) || !inRange(s.saleDate, from, to)) continue;
+    const net = netLineRevenue(s);
+    (s.lines || []).forEach((l, i) => {
+      const parts = Array.isArray(l.batches) && l.batches.length ? l.batches : [{ batchId: null, qtyH: l.qtyH }];
+      const priced = parts.every((b) => Number.isInteger(b.priceC));
+      const revs = splitByWeight(net[i], parts.map((b) => (priced ? b.qtyH * b.priceC : b.qtyH)));
+      const totalCost = lineCostOf(l);
+      const costs = parts.map((b) => (Number.isInteger(b.unitCostC) ? mulDivRound(b.qtyH, b.unitCostC, 100) : null));
+      const costsOk = costs.every((c) => c !== null) && parts.length > 1;
+      // keep the line's stored cost exact: batch costs when all known (rounding put on the last part), else by qty
+      const parted = costsOk ? costs.map((c, k) => (k === costs.length - 1 ? totalCost - sumBy(costs.slice(0, -1), (x) => x) : c)) : splitByWeight(totalCost, parts.map((b) => b.qtyH));
+      parts.forEach((b, k) => {
+        const key = `${l.itemId}|${b.batchId || ''}`;
+        const r = map.get(key) || {
+          id: key, batchId: b.batchId || null, itemId: l.itemId, itemName: l.itemName, unit: l.unit, batchDate: b.date || null,
+          source: b.source || null, supplierName: b.supplierName || null, unitCostC: Number.isInteger(b.unitCostC) ? b.unitCostC : null,
+          qtyH: 0, revenueC: 0, cogsC: 0, saleIds: new Set(),
+        };
+        r.qtyH += b.qtyH; r.revenueC += revs[k]; r.cogsC += parted[k]; r.saleIds.add(s.id);
+        map.set(key, r);
+      });
+    });
+  }
+  return [...map.values()].map(({ saleIds, ...r }) => ({ ...r, sales: saleIds.size, profitC: r.revenueC - r.cogsC, marginBp: marginBp(r.revenueC - r.cogsC, r.revenueC) }))
+    .sort((a, b) => a.itemName.localeCompare(b.itemName) || String(a.batchDate || '').localeCompare(String(b.batchDate || '')) || String(a.batchId || '').localeCompare(String(b.batchId || '')));
+}
+
+/** Split an amount over weights (largest remainder) so the parts add up exactly; equal parts when all weights are 0. */
+export function splitByWeight(amount, weights) {
+  if (weights.length <= 1) return [amount];
+  // BigInt: qty × price × amount can pass 2^53.
+  const w = (weights.some((x) => x > 0) ? weights.map((x) => Math.max(0, x)) : weights.map(() => 1)).map((x) => BigInt(Math.round(x)));
+  const total = w.reduce((a, x) => a + x, 0n);
+  const sign = amount < 0 ? -1 : 1;
+  const abs = BigInt(Math.abs(amount));
+  const shares = w.map((x, i) => ({ i, base: (abs * x) / total, rem: (abs * x) % total }));
+  let left = abs - shares.reduce((a, x) => a + x.base, 0n);
+  [...shares].sort((a, b) => (b.rem > a.rem ? 1 : b.rem < a.rem ? -1 : a.i - b.i)).forEach((x) => { if (left > 0n) { x.base += 1n; left -= 1n; } });
+  return shares.map((x) => sign * Number(x.base));
+}
+
 /* ------------------------------------------------------------------ cash, expenses, net profit */
 
 export const METHOD_ORDER = ['CASH', 'BANK', 'EWALLET'];
@@ -227,13 +278,24 @@ export function filterReportData(tab, d, query, { customersById = new Map(), mat
   if (!q) return d;
   const cust = (id, name) => has(q, name) || (customersById.has(id) && matchCustomer(customersById.get(id), q));
   const item = (id, name) => has(q, name, skuById.get(id));
-  if (tab === 'sales') return { ...d, sales: d.sales.filter((s) => has(q, s.id) || cust(s.customerId, s.customerName) || (s.lines || []).some((l) => item(l.itemId, l.itemName))) };
+  if (tab === 'sales') return { ...d, sales: d.sales.filter((s) => has(q, s.id) || cust(s.customerId, s.customerName) || (s.lines || []).some((l) => item(l.itemId, l.itemName) || (l.batches || []).some((b) => has(q, b.batchId, b.supplierName)))) };
   if (tab === 'cash') return { ...d, payments: d.payments.filter((p) => has(q, p.id, p.saleId, p.reference) || cust(p.customerId, p.customerName)) };
   if (tab === 'aging') return { ...d, rows: d.rows.filter((r) => has(q, r.saleId) || cust(r.customerId, r.customerName)) };
   if (tab === 'inventory') return { ...d, items: d.items.filter((i) => item(i.id, i.name)) };
   if (tab === 'movements') return { ...d, movements: d.movements.filter((m) => item(m.itemId, m.itemName) || has(q, m.reason)) };
   if (tab === 'restocks') return { ...d, restocks: d.restocks.filter((r) => has(q, r.id, r.supplierName)) };
   return d;
+}
+
+/**
+ * D-095 sales by batch: when the search names an item, SKU, batch or supplier, keep only those batch rows (a search for
+ * a customer or sale no. keeps every batch row of the matching sales).
+ */
+export function filterBatchRows(rows, query, skuById = new Map()) {
+  const q = lc(query).trim();
+  if (!q) return rows;
+  const hits = rows.filter((r) => has(q, r.itemName, skuById.get(r.itemId), r.batchId, r.supplierName));
+  return hits.length ? hits : rows;
 }
 
 /** Profit by item: keep the item rows whose name or SKU matches. */

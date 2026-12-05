@@ -12,6 +12,8 @@ import { wrapFirestore } from '../../src/data/firestoreAdapter.js';
 import { validateItemForm } from '../../src/domain/inventory.js';
 import { createItem, updateItem, setItemStatus, adjustStock, openSack, createCount, finalizeCount, discardCount } from '../../src/data/inventoryService.js';
 import { loadSampleData } from '../../src/data/sampleData.js';
+/** D-094: SKUs are typed by hand; tests derive a unique one from the item name. */
+const skuFor = (o = {}) => String(o.name || 'Dinorado 50kg Sack').toUpperCase().replace(/[^A-Z0-9]+/g, '-');
 
 let env;
 const OWNER = { uid: 'owner1', email: 'owner@example.com' };
@@ -20,7 +22,7 @@ const actor = { uid: OWNER.uid, displayName: 'Owner' };
 const D = '2026-11-25';
 const dbAs = (u) => env.authenticatedContext(u.uid, { email: u.email }).firestore();
 const adapterAs = (u) => wrapFirestore(dbAs(u), firebase.firestore.FieldValue);
-const itemData = (o = {}) => validateItemForm({ name: 'Dinorado 50kg Sack', unit: 'SACK', sackWeightKg: '50', priceC: '3250', costC: '2900', minStock: '5', openingQty: '10', openingDate: D, ...o }).data;
+const itemData = (o = {}) => validateItemForm({ sku: skuFor(o), name: 'Dinorado 50kg Sack', unit: 'SACK', sackWeightKg: '50', priceC: '3250', costC: '2900', minStock: '5', openingQty: '10', openingDate: D, ...o }).data;
 
 before(async () => {
   env = await initializeTestEnvironment({ projectId: 'demo-rj-ims', firestore: { rules: fs.readFileSync('firebase/firestore.rules', 'utf8'), host: '127.0.0.1', port: 8085 } });

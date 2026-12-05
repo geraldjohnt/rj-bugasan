@@ -121,3 +121,10 @@
 - Firestore rules: older item expenses are voided with Expenses → Delete and are no longer changed from the restock (KI-047).
 - Guide and BR-068 updated. Tests: unit 190, rules 73; E2E phase15, restockExpenses, restocks, batches on `/build`.
 - **Release 0.15.2:** `npm run release` + `npm run verify:release` (unit 190, rules 73, dist smoke, 16 E2E suites) passed; PR created and merged. **APK 0.15.2** built on request (`test:apk` PASS, same signing key).
+
+## 2026-12-05 (session 21) — SKUs typed by hand, Sales report by batch
+- **Items:** the SKU is typed by hand and required (D-094); no more automatic `RJ-<CODE>-NNN` SKUs or back-fill. Duplicate SKUs (any item, archived too, any letter case) are flagged as you type and refused on save. Existing SKUs stay.
+- **Reports → Sales:** one row per stock batch for the period — batch, batch date, item + SKU, supplier/source, quantity, number of sales, revenue, cost, gross profit, margin (D-095). Print and CSV follow; CSV also has Unit and SKU columns. Search also finds batch ids and suppliers.
+- Report columns can be `csvOnly` (left off screen and print).
+- Firestore rules: `sku` only changed by Items add/edit, ≤ 30 chars (KI-048). Guide, BR-070, RQ-059 updated; sample data uses fixed SKUs.
+- **Release 0.16.0:** `npm run release` + `npm run verify:release` (unit 193, rules 73, dist smoke, 16 E2E suites) passed; PR created and merged. No APK.

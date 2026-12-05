@@ -11,6 +11,8 @@ import { createItem } from '../../src/data/inventoryService.js';
 import { createSupplier, createRestock, receiveRestock, editReceipt, voidExpense } from '../../src/data/purchasingService.js';
 import { createSale, cancelSale } from '../../src/data/salesService.js';
 import { profitAndLoss } from '../../src/domain/reports.js';
+/** D-094: SKUs are typed by hand; tests derive a unique one from the item name. */
+const skuFor = (o = {}) => String(o.name || 'Dinorado 50kg Sack').toUpperCase().replace(/[^A-Z0-9]+/g, '-');
 
 const actor = { uid: 'u1', displayName: 'Owner' };
 const D = '2026-11-10';
@@ -18,7 +20,7 @@ const TODAY = '2026-11-28';
 
 async function setup() {
   const db = createMockAdapter();
-  const item = (o) => validateItemForm({ unit: 'SACK', sackWeightKg: '50', priceC: '2800', costC: '2500', minStock: '', openingDate: D, openingQty: '', ...o }).data;
+  const item = (o) => validateItemForm({ sku: skuFor(o), unit: 'SACK', sackWeightKg: '50', priceC: '2800', costC: '2500', minStock: '', openingDate: D, openingQty: '', ...o }).data;
   const sackId = await createItem(db, actor, item({ name: 'Dinorado 50kg Sack' }));
   const otherId = await createItem(db, actor, item({ name: 'Jasmine 25kg Sack', sackWeightKg: '25', costC: '1000', priceC: '1200' }));
   const supId = await createSupplier(db, actor, validateSupplierForm({ name: 'Golden Grains' }).data);
