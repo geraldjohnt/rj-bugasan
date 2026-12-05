@@ -17,6 +17,8 @@ import { createCustomer } from '../../src/data/customerService.js';
 import { createSupplier, createRestock, receiveRestock, editReceipt } from '../../src/data/purchasingService.js';
 import { createSale } from '../../src/data/salesService.js';
 import { recordPayment, voidPayment, addPromise } from '../../src/data/paymentService.js';
+let batchCodeSeq = 0;
+const nextBatchCode = () => `B-${String(++batchCodeSeq).padStart(4, '0')}`; // D-096: batch codes are typed
 /** D-094: SKUs are typed by hand; tests derive a unique one from the item name. */
 const skuFor = (o = {}) => String(o.name || 'Dinorado 50kg Sack').toUpperCase().replace(/[^A-Z0-9]+/g, '-');
 
@@ -26,7 +28,7 @@ const actor = { uid: OWNER.uid, displayName: 'Owner' };
 const dbAs = (u) => env.authenticatedContext(u.uid, { email: u.email }).firestore();
 const adapterAs = (u) => wrapFirestore(dbAs(u), firebase.firestore.FieldValue);
 const D = '2026-11-10';
-const item = (o) => validateItemForm({ sku: skuFor(o), unit: 'SACK', sackWeightKg: '50', priceC: '2800', costC: '2500', minStock: '', openingQty: '', openingDate: D, ...o }).data;
+const item = (o) => validateItemForm({ openingBatchCode: 'OB-' + (skuFor(o)), sku: skuFor(o), unit: 'SACK', sackWeightKg: '50', priceC: '2800', costC: '2500', minStock: '', openingQty: '', openingDate: D, ...o }).data;
 
 before(async () => {
   env = await initializeTestEnvironment({ projectId: 'demo-rj-ims', firestore: { rules: fs.readFileSync('firebase/firestore.rules', 'utf8'), host: '127.0.0.1', port: 8085 } });
@@ -47,7 +49,7 @@ test('receive and edit with item expenses and credit price through the rules', a
   const supId = await createSupplier(a, actor, validateSupplierForm({ name: 'Golden Grains' }).data);
   const items = { [sackId]: { id: sackId, ...(await a.get('items', sackId)) } };
   const rid = await createRestock(a, actor, validateRestockForm({ supplierId: supId, orderDate: D, lines: [{ itemId: sackId, qty: '10', unitCost: '2500' }] }, items).data);
-  const { batchId } = await assertSucceeds(receiveRestock(a, actor, rid, { date: D, lines: [{ itemId: sackId, qtyH: 1000, unitCostC: 250000, priceC: 280000, expenseC: 50000, creditC: 300000 }], expenses: [] }));
+  const { batchId } = await assertSucceeds(receiveRestock(a, actor, rid, { batchCode: nextBatchCode(), date: D, lines: [{ itemId: sackId, qtyH: 1000, unitCostC: 250000, priceC: 280000, expenseC: 50000, creditC: 300000 }], expenses: [] }));
   assert.equal((await a.get('items', sackId)).installmentPriceC, 300000);
   await assertSucceeds(editReceipt(a, actor, rid, batchId, { lines: [{ itemId: sackId, unitCostC: 250000, priceC: 280000, expenseC: 60000, creditC: 310000 }], expenses: [] }));
   await assertSucceeds(editReceipt(a, actor, rid, batchId, { lines: [{ itemId: sackId, unitCostC: 250000, priceC: 280000, expenseC: 0 }], expenses: [] }));

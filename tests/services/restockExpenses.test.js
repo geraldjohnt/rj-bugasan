@@ -11,6 +11,8 @@ import { createItem } from '../../src/data/inventoryService.js';
 import { createSupplier, createRestock, receiveRestock, editReceipt, voidExpense } from '../../src/data/purchasingService.js';
 import { createSale, cancelSale } from '../../src/data/salesService.js';
 import { profitAndLoss } from '../../src/domain/reports.js';
+let batchCodeSeq = 0;
+const nextBatchCode = () => `B-${String(++batchCodeSeq).padStart(4, '0')}`; // D-096: batch codes are typed
 /** D-094: SKUs are typed by hand; tests derive a unique one from the item name. */
 const skuFor = (o = {}) => String(o.name || 'Dinorado 50kg Sack').toUpperCase().replace(/[^A-Z0-9]+/g, '-');
 
@@ -20,7 +22,7 @@ const TODAY = '2026-11-28';
 
 async function setup() {
   const db = createMockAdapter();
-  const item = (o) => validateItemForm({ sku: skuFor(o), unit: 'SACK', sackWeightKg: '50', priceC: '2800', costC: '2500', minStock: '', openingDate: D, openingQty: '', ...o }).data;
+  const item = (o) => validateItemForm({ openingBatchCode: 'OB-' + (skuFor(o)), sku: skuFor(o), unit: 'SACK', sackWeightKg: '50', priceC: '2800', costC: '2500', minStock: '', openingDate: D, openingQty: '', ...o }).data;
   const sackId = await createItem(db, actor, item({ name: 'Dinorado 50kg Sack' }));
   const otherId = await createItem(db, actor, item({ name: 'Jasmine 25kg Sack', sackWeightKg: '25', costC: '1000', priceC: '1200' }));
   const supId = await createSupplier(db, actor, validateSupplierForm({ name: 'Golden Grains' }).data);
@@ -34,7 +36,7 @@ const restockExpenses = async (db) => (await db.query('expenses', {})).filter((e
 
 test('receiving with expenses: one Restock expense per line, linked to the restock and delivery', async () => {
   const { db, sackId, otherId, rid } = await setup();
-  const r = await receiveRestock(db, actor, rid, { date: D, lines: [{ itemId: sackId, qtyH: 15000, unitCostC: 250000, priceC: 280000 }, { itemId: otherId, qtyH: 1000, unitCostC: 100000, priceC: 120000 }],
+  const r = await receiveRestock(db, actor, rid, { batchCode: nextBatchCode(), date: D, lines: [{ itemId: sackId, qtyH: 15000, unitCostC: 250000, priceC: 280000 }, { itemId: otherId, qtyH: 1000, unitCostC: 100000, priceC: 120000 }],
     expenses: [{ name: 'Trucking', amountC: 400000 }, { name: 'Labor', amountC: 200000 }] });
   assert.equal(r.expensesC, 600000);
   const ex = await restockExpenses(db);
@@ -54,14 +56,14 @@ test('receiving with expenses: one Restock expense per line, linked to the resto
 
 test('receiving without expenses still works', async () => {
   const { db, sackId, rid } = await setup();
-  await receiveRestock(db, actor, rid, { date: D, lines: [{ itemId: sackId, qtyH: 100, unitCostC: 250000, priceC: 280000 }] });
+  await receiveRestock(db, actor, rid, { batchCode: nextBatchCode(), date: D, lines: [{ itemId: sackId, qtyH: 100, unitCostC: 250000, priceC: 280000 }] });
   assert.equal((await restockExpenses(db)).length, 0);
   assert.deepEqual((await db.get('restocks', rid)).receipts[0].expenses, []);
 });
 
 test('edit after receiving: cost changes batch and past sale costs; price changes batch; expenses updated, voided, added', async () => {
   const { db, sackId, otherId, rid } = await setup();
-  const { batchId } = await receiveRestock(db, actor, rid, { date: D, lines: [{ itemId: sackId, qtyH: 15000, unitCostC: 250000, priceC: 280000 }, { itemId: otherId, qtyH: 1000, unitCostC: 100000, priceC: 120000 }],
+  const { batchId } = await receiveRestock(db, actor, rid, { batchCode: nextBatchCode(), date: D, lines: [{ itemId: sackId, qtyH: 15000, unitCostC: 250000, priceC: 280000 }, { itemId: otherId, qtyH: 1000, unitCostC: 100000, priceC: 120000 }],
     expenses: [{ name: 'Trucking', amountC: 400000 }, { name: 'Labor', amountC: 200000 }] });
   const s1 = await createSale(db, actor, { saleDate: '2026-11-12', customerId: 'WALK_IN', lines: [{ itemId: sackId, qtyH: 200 }], terms: 'FULL', method: 'CASH' }, undefined, TODAY);
   const s2 = await createSale(db, actor, { saleDate: '2026-11-13', customerId: 'WALK_IN', lines: [{ itemId: sackId, qtyH: 100 }], terms: 'FULL', method: 'CASH' }, undefined, TODAY);
@@ -101,7 +103,7 @@ test('edit after receiving: cost changes batch and past sale costs; price change
 
 test('edit works when the order is fully received and when the batch is sold out', async () => {
   const { db, sackId, otherId, rid } = await setup();
-  const { batchId } = await receiveRestock(db, actor, rid, { date: D, lines: [{ itemId: sackId, qtyH: 15000, unitCostC: 250000, priceC: 280000 }, { itemId: otherId, qtyH: 1000, unitCostC: 100000, priceC: 120000 }] });
+  const { batchId } = await receiveRestock(db, actor, rid, { batchCode: nextBatchCode(), date: D, lines: [{ itemId: sackId, qtyH: 15000, unitCostC: 250000, priceC: 280000 }, { itemId: otherId, qtyH: 1000, unitCostC: 100000, priceC: 120000 }] });
   assert.equal((await db.get('restocks', rid)).status, 'RECEIVED');
   await createSale(db, actor, { saleDate: '2026-11-12', customerId: 'WALK_IN', lines: [{ itemId: otherId, qtyH: 1000 }], terms: 'FULL', method: 'CASH' }, undefined, TODAY);
   const r = await editReceipt(db, actor, rid, batchId, { lines: [{ itemId: otherId, unitCostC: 90000, priceC: 120000 }], expenses: [{ name: 'Trucking', amountC: 100000 }] });

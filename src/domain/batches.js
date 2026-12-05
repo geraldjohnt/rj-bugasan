@@ -30,6 +30,60 @@ export const supplierCode = (seq) => `SUP${String(seq).padStart(3, '0')}`;
 export const batchIdFor = (code, seq) => `RJ-RS-${code}-${String(seq).padStart(4, '0')}`;
 export const batchCounterId = (code) => `batch-${code}`;
 
+/* ------------------------------------------------------------------ typed batch codes (D-096) */
+
+/*
+ * D-096 (supersedes the automatic part of D-051): batch codes are TYPED by the user — on Receive (one code per
+ * delivery, shared by its item lines), on a new item's opening stock, and editable later (Edit delivery, or
+ * Items → item → Batches → Edit), which renames the code everywhere. Only stock from before batches (D-055) still gets
+ * an automatic code RJ-RS-OLD-NNNN; that pattern is reserved for it. Codes are unique everywhere, case-insensitive.
+ * A code may carry a "/n" suffix inside one item (addBatch, opened sacks); the suffix-free part is the code.
+ */
+export const BATCH_CODE_MAX = 30;
+const BATCH_CODE_PATTERN = /^[A-Z0-9][A-Z0-9._-]*$/;
+const RESERVED_OLD = /^RJ-RS-OLD-[0-9]+$/;
+export const normalizeBatchCode = (v) => String(v ?? '').trim().toUpperCase();
+/** "ABC-1/2" → "ABC-1": the code a batch id belongs to. */
+export const baseBatchCode = (id) => normalizeBatchCode(String(id ?? '').split('/')[0]);
+/** Does batch id `id` belong to code `code` (same code, or the code with a /n suffix)? */
+export const isBatchOf = (id, code) => !!id && !!code && baseBatchCode(id) === normalizeBatchCode(code);
+/** Rename id from code `from` to code `to`, keeping a /n suffix. Ids of other codes are returned unchanged. */
+export const renameBatchId = (id, from, to) => {
+  if (!isBatchOf(id, from)) return id;
+  const i = String(id).indexOf('/');
+  return i < 0 ? normalizeBatchCode(to) : normalizeBatchCode(to) + String(id).slice(i);
+};
+
+/**
+ * Check a typed batch code. used: Set of codes in use (normalized, suffix-free, see collectBatchCodes); self: the code
+ * being renamed (allowed to stay). Returns an error message or null.
+ */
+export function batchCodeError(code, { used = null, self = null } = {}) {
+  const c = normalizeBatchCode(code);
+  const me = self ? normalizeBatchCode(self) : null;
+  if (!c) return 'Type a batch code.';
+  if (c.length > BATCH_CODE_MAX) return `Use ${BATCH_CODE_MAX} characters or fewer.`;
+  if (!BATCH_CODE_PATTERN.test(c)) return 'Use letters, digits, dashes, dots and underscores only.';
+  if (c === me) return null;
+  if (RESERVED_OLD.test(c)) return 'RJ-RS-OLD-… codes are kept for old stock; use another code.';
+  if (used && used.has(c)) return 'This batch code is already used.';
+  return null;
+}
+
+/**
+ * Every batch code in use (normalized, suffix-free): open batches on items, deliveries on restocks, and batches
+ * recorded on sale lines and stock movements (covers batches already sold out).
+ */
+export function collectBatchCodes({ items = [], restocks = [], sales = [], movements = [] } = {}) {
+  const set = new Set();
+  const add = (id) => { const c = baseBatchCode(id); if (c) set.add(c); };
+  for (const i of items) for (const b of batchesOf(i)) add(b.id);
+  for (const r of restocks) for (const rc of r.receipts || []) { add(rc.batchId); for (const l of rc.lines || []) add(l.batchId); }
+  for (const s of sales) for (const l of s.lines || []) for (const b of l.batches || []) add(b.batchId);
+  for (const m of movements) for (const b of m.batches || []) add(b.batchId);
+  return set;
+}
+
 /* ------------------------------------------------------------------ reading */
 
 export const batchesOf = (item) => (item && Array.isArray(item.batches) ? item.batches : []);
@@ -260,11 +314,15 @@ export function coverUncovered(item, newBatchId, date) {
   return { ...item, batches: [{ id: newBatchId, date, qtyH: unc, receivedQtyH: unc, unitCostC: item.costC || 0, priceC: item.priceC || 0, source: BATCH_SOURCE.OLD, supplierId: null, supplierName: null, restockId: null }] };
 }
 
-/** form: { unitCost, price }. Changing a batch's cost or price affects only later sales. */
+/** form: { unitCost, price, code? }. Changing a batch's cost or price affects only later sales; a new code renames it everywhere (D-096). */
 export function validateBatchEdit(form) {
   const errors = {}, data = {};
   for (const [key, field] of [['unitCostC', 'unitCost'], ['priceC', 'price']]) {
     try { const c = parseMoney(form[field]); if (c === null) errors[field] = 'Required.'; else if (c < 0) errors[field] = 'Cannot be negative.'; else data[key] = c; } catch (e) { errors[field] = e.message; }
+  }
+  if (form.code !== undefined) {
+    const err = batchCodeError(form.code, { used: form.usedCodes || null, self: form.self || null });
+    if (err) errors.code = err; else data.code = normalizeBatchCode(form.code);
   }
   return { data, errors };
 }

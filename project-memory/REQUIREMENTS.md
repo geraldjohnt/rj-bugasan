@@ -101,3 +101,4 @@
 | RQ-075 | The backup notice no longer shows on the Dashboard (kept on the Backup page). | R17, D-088 |
 | RQ-076 | The sidebar shows the app version at its bottom (after the menu when it scrolls). | R17, D-091 |
 | RQ-077 | Reports → Sales shows one row per stock batch for the period (qty sold, sales, revenue, cost, gross profit, margin), with print and CSV. | 2026-12-05 user request, D-095 |
+| RQ-078 | Batch codes are typed by hand (Receive, opening stock), editable later (renamed everywhere), and unique (case-insensitive). | 2026-12-05 user request, D-096 |

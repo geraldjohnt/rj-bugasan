@@ -14,7 +14,8 @@ import {
   normalizeSku, validateItemForm, priceBelowCost, ADJUSTMENT_REASONS, ITEM_CATEGORIES, unitLabel, defaultKgCostC, stockStatus, sackWeightH,
 } from '../../domain/inventory.js';
 import { createItem, updateItem, adjustStock, openSack, updateBatch } from '../../data/inventoryService.js';
-import { batchesOf, displayPrice } from '../../domain/batches.js';
+import { batchesOf, displayPrice, batchCodeError, baseBatchCode, normalizeBatchCode } from '../../domain/batches.js';
+import { useBatchCodes, liveBatchCodeError } from './useBatchCodes.js';
 
 export function StockBadge({ item }) {
   if (item.status === 'ARCHIVED') return <Badge>Archived</Badge>;
@@ -33,7 +34,7 @@ function focusFirstError(formEl) {
 function initialForm(item) {
   if (!item) {
     return { name: '', unit: UNITS.SACK, sackWeightKg: '50', variety: '', category: '', sku: '', description: '', priceC: '', installmentPriceC: '', costC: '',
-      minStock: '', linkedSackItemId: '', openingQty: '', openingDate: today() };
+      minStock: '', linkedSackItemId: '', openingQty: '', openingDate: today(), openingBatchCode: '' };
   }
   return {
     name: item.name, unit: item.unit, sackWeightKg: item.sackWeightKg ? String(item.sackWeightKg) : '', variety: item.variety || '',
@@ -63,12 +64,13 @@ export function ItemFormDialog({ open, onClose, adapter, item, items, onSaved })
   // D-094: SKUs of every other item (archived too), for the duplicate check as you type.
   const existingSkus = React.useMemo(() => new Set(items.filter((i) => i.sku && (!item || i.id !== item.id)).map((i) => normalizeSku(i.sku))), [items, item]);
   const sackOptions = items.filter((i) => i.unit === UNITS.SACK && i.status === 'ACTIVE' && (!i.linkedKgItemId || (item && i.linkedKgItemId === item.id)));
+  const usedCodes = useBatchCodes(adapter, open && isNew);
   const preview = validateItemForm(form, { isNew, existingNames, existingSkus }).data;
   const unitWord = form.unit === UNITS.SACK ? 'sacks' : 'kg';
 
   async function submit(e) {
     e.preventDefault();
-    const { data, errors: errs } = validateItemForm(form, { isNew, existingNames, existingSkus });
+    const { data, errors: errs } = validateItemForm(form, { isNew, existingNames, existingSkus, existingBatchCodes: usedCodes });
     setErrors(errs);
     if (Object.keys(errs).length) { focusFirstError(formRef.current); return; }
     setBusy(true); setError(null);
@@ -120,6 +122,8 @@ export function ItemFormDialog({ open, onClose, adapter, item, items, onSaved })
           {isNew && <TextField label="Opening stock" value={form.openingQty} onChange={set('openingQty')} error={errors.openingQty} inputMode="decimal" suffix={unitWord} inputClassName="num"
             help="Stock on hand today. Leave empty for none." />}
           {isNew && Number(form.openingQty) > 0 && <TextField label="Opening stock date" type="date" required value={form.openingDate} onChange={set('openingDate')} error={errors.openingDate} />}
+          {isNew && Number(form.openingQty) > 0 && <TextField label="Opening stock batch code" required value={form.openingBatchCode} onChange={(e) => setForm((f) => ({ ...f, openingBatchCode: e.target.value.toUpperCase() }))} maxLength={30} autoComplete="off"
+            error={errors.openingBatchCode || liveBatchCodeError(form.openingBatchCode, usedCodes) || undefined} help="The opening stock becomes this item's first batch." />}
           <TextAreaField label="Description" value={form.description} onChange={set('description')} className="span-2" rows={2} />
         </div>
         {!isNew && Number.isInteger(preview.priceC) && preview.priceC !== item.priceC && batchesOf(item).some((b) => b.priceC !== preview.priceC) && (
@@ -261,18 +265,24 @@ export function BatchEditDialog({ open, onClose, adapter, item, batch }) {
   const auth = useAuth();
   const toast = useToast();
   const online = useOnline();
-  const [form, setForm] = React.useState({ unitCost: '', price: '' });
+  const [form, setForm] = React.useState({ unitCost: '', price: '', code: '' });
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState(null);
-  React.useEffect(() => { if (open && batch) { setForm({ unitCost: centavosToPlain(batch.unitCostC), price: centavosToPlain(batch.priceC) }); setError(null); } }, [open, batch]);
+  const usedCodes = useBatchCodes(adapter, open && !!batch);
+  React.useEffect(() => { if (open && batch) { setForm({ unitCost: centavosToPlain(batch.unitCostC), price: centavosToPlain(batch.priceC), code: baseBatchCode(batch.id) }); setError(null); } }, [open, batch]);
   if (!item || !batch) return null;
+  const self = baseBatchCode(batch.id);
+  const codeErr = liveBatchCodeError(form.code, usedCodes, self);
+  const codeChanged = normalizeBatchCode(form.code) !== self;
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
   async function submit(e) {
     e.preventDefault();
+    const cErr = batchCodeError(form.code, { used: usedCodes, self });
+    if (cErr) { setError(`Batch code: ${cErr}`); return; }
     setBusy(true); setError(null);
     try {
       const r = await updateBatch(adapter, actorOf(auth.user), item.id, batch.id, form);
-      toast({ message: r.changed ? `Batch ${batch.id} updated.` : 'Nothing changed.' });
+      toast({ message: r.changed ? `Batch ${r.id} updated.` + (r.id !== batch.id ? ` Code changed from ${batch.id}.` : '') : 'Nothing changed.' });
       onClose();
     } catch (err) { setError(errorMessage(err)); }
     setBusy(false);
@@ -283,6 +293,8 @@ export function BatchEditDialog({ open, onClose, adapter, item, batch }) {
       <form id="batch-form" onSubmit={submit} noValidate className="form-stack">
         {error && <Banner tone="danger">{error}</Banner>}
         <p className="muted">{item.name} · {formatQty(batch.qtyH, item.unit)} in stock. Changes apply to later sales only.</p>
+        <TextField label="Batch code" required value={form.code} onChange={(e) => setForm((f) => ({ ...f, code: e.target.value.toUpperCase() }))} maxLength={30} autoComplete="off"
+          error={codeErr || undefined} help={!codeErr && codeChanged ? `Was ${self}. The new code replaces it everywhere: every item's batch with this code, its delivery and expenses, and sales made from it. Stock movement history keeps the old code.` : null} />
         <div className="form-grid">
           {perm.seeCosts && <TextField label="Cost" required value={form.unitCost} onChange={set('unitCost')} inputMode="decimal" prefix="₱" inputClassName="num" data-autofocus />}
           <TextField label="Cash price" required value={form.price} onChange={set('price')} inputMode="decimal" prefix="₱" inputClassName="num" />

@@ -22,7 +22,7 @@ const actor = { uid: OWNER.uid, displayName: 'Owner' };
 const D = '2026-11-25';
 const dbAs = (u) => env.authenticatedContext(u.uid, { email: u.email }).firestore();
 const adapterAs = (u) => wrapFirestore(dbAs(u), firebase.firestore.FieldValue);
-const itemData = (o = {}) => validateItemForm({ sku: skuFor(o), name: 'Dinorado 50kg Sack', unit: 'SACK', sackWeightKg: '50', priceC: '3250', costC: '2900', minStock: '5', openingQty: '10', openingDate: D, ...o }).data;
+const itemData = (o = {}) => validateItemForm({ openingBatchCode: 'OB-' + (skuFor(o)), sku: skuFor(o), name: 'Dinorado 50kg Sack', unit: 'SACK', sackWeightKg: '50', priceC: '3250', costC: '2900', minStock: '5', openingQty: '10', openingDate: D, ...o }).data;
 
 before(async () => {
   env = await initializeTestEnvironment({ projectId: 'demo-rj-ims', firestore: { rules: fs.readFileSync('firebase/firestore.rules', 'utf8'), host: '127.0.0.1', port: 8085 } });

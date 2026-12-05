@@ -12,6 +12,7 @@ import {
 import {
   BATCH_SOURCE, OLD_CODE, batchIdFor, batchCounterId, batchesOf, uncoveredH, addBatch, takeFromBatches, removeStock, addFoundStock,
   defaultKgCost, validateBatchEdit, needsNewBatch, coverUncovered,
+  normalizeBatchCode, batchCodeError, collectBatchCodes, isBatchOf, renameBatchId, baseBatchCode,
 } from '../domain/batches.js';
 import { logWrite } from './activityLog.js';
 
@@ -57,17 +58,6 @@ export async function ensureBatches(adapter, actor, date) {
   });
 }
 
-/**
- * Batch id for stock that did not come with a restock receipt (D-051): from the supplier's counter when a supplier is
- * known (and has a code), otherwise from the OLD counter. Reads must run before any write of the transaction.
- * Returns { id, commit } — call commit() in the write phase.
- */
-export async function reserveBatchId(tx, code = OLD_CODE) {
-  const counter = batchCounterId(code);
-  const seq = nextOf(await tx.get('counters', counter));
-  return { id: batchIdFor(code, seq), commit: () => tx.set('counters', counter, { next: seq + 1 }) };
-}
-
 export function assertOnline() {
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
     throw new DomainError('OFFLINE', 'You are offline. Changes are disabled until the connection returns.');
@@ -89,6 +79,23 @@ function assertSkuFree(used, sku) {
   if (!normalizeSku(sku)) throw new DomainError('SKU_REQUIRED', 'Type an SKU for this item.', { field: 'sku' });
   if (used.has(normalizeSku(sku))) throw new DomainError('DUPLICATE_SKU', `Another item already has SKU ${sku}.`, { field: 'sku' });
 }
+/**
+ * D-096: batch codes in use (normalized, suffix-free) — open batches on every item (archived too) and every delivery
+ * on a restock (so codes of sold-out deliveries stay taken). Batches recorded only on sales and stock movements
+ * (opening stock or old stock already sold out) are not read, to keep reads low (KI-049).
+ */
+export async function batchCodesInUse(adapter) {
+  const [items, restocks] = await Promise.all([adapter.query('items', {}), adapter.query('restocks', {})]);
+  return collectBatchCodes({ items, restocks });
+}
+/** Throws BATCH_CODE_INVALID / DUPLICATE_BATCH_CODE; returns the normalized code. */
+export function assertBatchCodeFree(used, code, self = null, field = 'batchCode') {
+  const err = batchCodeError(code, { used, self });
+  if (err) throw new DomainError(normalizeBatchCode(code) && /already used/.test(err) ? 'DUPLICATE_BATCH_CODE' : 'BATCH_CODE_INVALID',
+    /already used/.test(err) ? `Batch code ${normalizeBatchCode(code)} is already used.` : err, { field });
+  return normalizeBatchCode(code);
+}
+
 async function assertNameFree(adapter, nameLower, selfId = null) {
   const same = await adapter.query('items', { where: [['nameLower', '==', nameLower]] });
   if (same.some((i) => i.status === 'ACTIVE' && i.id !== selfId)) {
@@ -135,11 +142,12 @@ export async function createItem(adapter, actor, data) {
   await assertNameFree(adapter, data.nameLower);
   const used = await skusInUse(adapter);
   assertSkuFree(used, data.sku);
+  // D-096: opening stock is the item's first batch, with a typed code that is not used anywhere else.
+  const batchNo = data.openingQtyH > 0 ? { id: assertBatchCodeFree(await batchCodesInUse(adapter), data.openingBatchCode, null, 'openingBatchCode') } : null;
   const id = adapter.newId();
   return adapter.runTransaction(async (tx) => {
     const sack = data.unit === UNITS.KG && data.linkedSackItemId ? await readItem(tx, data.linkedSackItemId) : null;
     if (sack) assertLinkableSack(sack, id);
-    const batchNo = data.openingQtyH > 0 ? await reserveBatchId(tx) : null;
     const item = {
       name: data.name, nameLower: data.nameLower, variety: data.variety, category: data.category, unit: data.unit,
       sackWeightKg: data.unit === UNITS.SACK ? data.sackWeightKg : null,
@@ -151,10 +159,9 @@ export async function createItem(adapter, actor, data) {
       createdAt: adapter.serverTime(), createdBy: actor.uid, ...stamp(adapter, actor),
     };
     if (data.openingQtyH > 0) {
-      // Opening stock of a new item becomes its first batch at the item's cost and cash price (D-053).
+      // Opening stock of a new item becomes its first batch at the item's cost and cash price (D-053), code typed (D-096).
       const b = addBatch({ ...item, batches: [] }, { id: batchNo.id, date: data.openingDate, qtyH: data.openingQtyH, unitCostC: data.costC, priceC: data.priceC, source: BATCH_SOURCE.OPENING });
       writeMovement(tx, adapter, actor, { id, ...item }, { type: MT.OPENING, afterH: data.openingQtyH, businessDate: data.openingDate, note: `Opening stock (batch ${batchNo.id})`, batchParts: [{ batchId: batchNo.id, qtyH: data.openingQtyH, unitCostC: data.costC }] });
-      batchNo.commit();
       item.qtyH = data.openingQtyH;
       item.batches = b.batches;
     }
@@ -318,11 +325,25 @@ export async function openSack(adapter, actor, { sackItemId, sacks, kgCostC = nu
 /* ------------------------------------------------------------------ batch corrections */
 
 /** Change a batch's cost and/or cash price (affects later sales only). */
+/**
+ * Edit a batch on Items → item → Batches: cost and cash price (D-056), and its code (D-096: form.code renames the
+ * code everywhere first, see renameBatch). Returns { changed, id (the batch id after the edit), salesUpdated }.
+ */
 export async function updateBatch(adapter, actor, itemId, batchId, form) {
   assertOnline();
-  const { data, errors } = validateBatchEdit(form);
+  const { data, errors } = validateBatchEdit({ unitCost: form.unitCost, price: form.price });
   const first = Object.values(errors)[0];
   if (first) throw new DomainError('INVALID_BATCH', first, { errors });
+  let renamed = null;
+  if (form.code !== undefined && normalizeBatchCode(form.code) !== baseBatchCode(batchId)) {
+    renamed = await renameBatch(adapter, actor, baseBatchCode(batchId), form.code);
+    batchId = renameBatchId(batchId, baseBatchCode(batchId), renamed.to);
+  }
+  const r = await updateBatchPrices(adapter, actor, itemId, batchId, data);
+  return { changed: r.changed || !!renamed, id: batchId, salesUpdated: renamed ? renamed.salesUpdated : 0 };
+}
+
+async function updateBatchPrices(adapter, actor, itemId, batchId, data) {
   return adapter.runTransaction(async (tx) => {
     const item = await readItem(tx, itemId);
     const b = batchesOf(item).find((x) => x.id === batchId);
@@ -341,14 +362,68 @@ export async function updateBatch(adapter, actor, itemId, batchId, form) {
 }
 
 /**
- * Supplier code (D-051) inside a transaction: the supplier's own code, or a new SUPnnn from the `supplier` counter
- * for suppliers made before codes existed. Returns { code, commit }.
+ * D-096: rename batch code `from` to `to` everywhere it is kept: the open batches of every item (a delivery's code is
+ * shared by its items; "/n" suffixes are kept), the deliveries on restocks (receipt and its lines), the delivery's
+ * linked Restock expenses, and ACTIVE sale lines that took stock from it (their batch record and "picked by hand").
+ * Stock movements are immutable (BR-011) and cancelled sales are closed: both keep the old code. The new code must not
+ * be used anywhere else. Returns { changed, from, to, salesUpdated }.
  */
-export async function supplierCodeIn(tx, supplier) {
-  if (supplier.code) return { code: supplier.code, commit: () => {} };
-  const seq = nextOf(await tx.get('counters', 'supplier'));
-  const code = `SUP${String(seq).padStart(3, '0')}`;
-  return { code, commit: () => { tx.set('counters', 'supplier', { next: seq + 1 }); tx.update('suppliers', supplier.id, { code }); } };
+export async function renameBatch(adapter, actor, from, to) {
+  assertOnline();
+  const old = baseBatchCode(from);
+  const [items, restocks] = await Promise.all([adapter.query('items', {}), adapter.query('restocks', {})]);
+  const code = assertBatchCodeFree(collectBatchCodes({ items, restocks }), to, old);
+  if (code === old) return { changed: false, from: old, to: code, salesUpdated: 0 };
+  const itemIds = items.filter((i) => batchesOf(i).some((b) => isBatchOf(b.id, old))).map((i) => i.id);
+  const hasCode = (r) => (r.receipts || []).some((rc) => isBatchOf(rc.batchId, old) || (rc.lines || []).some((l) => isBatchOf(l.batchId, old)));
+  const restockIds = restocks.filter(hasCode).map((r) => r.id);
+  if (!itemIds.length && !restockIds.length) throw new DomainError('BATCH_MISSING', `Batch ${old} is no longer in stock.`);
+  // Firestore transactions cannot query: find candidates first (sales from the batch's earliest date), re-read inside.
+  const dates = [
+    ...items.flatMap((i) => batchesOf(i).filter((b) => isBatchOf(b.id, old)).map((b) => b.date)),
+    ...restocks.flatMap((r) => (r.receipts || []).filter((rc) => isBatchOf(rc.batchId, old)).map((rc) => rc.date)),
+  ].filter(Boolean).sort();
+  const sales = await adapter.query('sales', dates.length ? { where: [['saleDate', '>=', dates[0]]] } : {});
+  const usesCode = (s) => s.status === 'ACTIVE' && (s.lines || []).some((l) => (l.batches || []).some((b) => isBatchOf(b.batchId, old)) || isBatchOf(l.batchPicked, old));
+  const saleIds = sales.filter(usesCode).map((s) => s.id);
+  const expenseIds = (await adapter.query('expenses', { where: [['batchId', '==', old]] })).map((e) => e.id);
+  if (itemIds.length + restockIds.length + saleIds.length + expenseIds.length + 1 > MAX_TX_WRITES) {
+    throw new DomainError('TOO_MANY_WRITES', `Batch ${old} is on too many records to rename at once.`);
+  }
+  const ren = (id) => renameBatchId(id, old, code);
+  return adapter.runTransaction(async (tx) => {
+    const read = async (col, ids) => (await Promise.all(ids.map(async (id) => { const d = await tx.get(col, id); return d.exists ? { id, ...d.data } : null; }))).filter(Boolean);
+    const [ti, tr, ts, te] = [await read('items', itemIds), await read('restocks', restockIds), await read('sales', saleIds), await read('expenses', expenseIds)];
+    let salesUpdated = 0;
+    for (const i of ti) {
+      if (!batchesOf(i).some((b) => isBatchOf(b.id, old))) continue;
+      tx.update('items', i.id, { batches: batchesOf(i).map((b) => ({ ...b, id: ren(b.id) })), ...stamp(adapter, actor) });
+    }
+    for (const r of tr) {
+      if (!hasCode(r)) continue;
+      const receipts = r.receipts.map((rc) => ({ ...rc, batchId: ren(rc.batchId), lines: (rc.lines || []).map((l) => (l.batchId ? { ...l, batchId: ren(l.batchId) } : l)) }));
+      tx.update('restocks', r.id, { receipts, ...stamp(adapter, actor) });
+    }
+    for (const s of ts) {
+      if (!usesCode(s)) continue;
+      const lines = s.lines.map((l) => ({
+        ...l,
+        ...(l.batches ? { batches: l.batches.map((b) => ({ ...b, batchId: ren(b.batchId) })) } : {}),
+        ...(l.batchPicked ? { batchPicked: ren(l.batchPicked) } : {}),
+      }));
+      salesUpdated++;
+      tx.update('sales', s.id, { lines, ...stamp(adapter, actor) });
+    }
+    for (const e of te) if (e.batchId === old) tx.update('expenses', e.id, { batchId: code, ...stamp(adapter, actor) });
+    const names = ti.map((i) => i.name);
+    logWrite(tx, adapter, actor, {
+      action: 'BATCH_RENAME', entityType: ti.length ? 'item' : 'restock', entityId: ti.length ? ti[0].id : tr[0].id,
+      summary: `Renamed batch ${old} → ${code}` + (names.length ? ` (${names.join(', ')})` : '') + (tr.length ? `; deliveries ${tr.map((r) => r.id).join(', ')}` : '')
+        + (salesUpdated ? `; ${salesUpdated} sale${salesUpdated === 1 ? '' : 's'}` : ''),
+      changes: { batchId: { from: old, to: code }, items: ti.map((i) => i.id), restocks: tr.map((r) => r.id), sales: salesUpdated, expenses: te.length },
+    });
+    return { changed: true, from: old, to: code, salesUpdated };
+  });
 }
 
 /* ------------------------------------------------------------------ stock counts (BR-017) */

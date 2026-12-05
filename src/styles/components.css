@@ -322,6 +322,7 @@
 /* ---------- Phase 8: restocks, suppliers, expenses ---------- */
 .footer-total { margin-left: auto; display: inline-flex; gap: var(--sp-3); align-items: baseline; font-variant-numeric: tabular-nums; }
 .receive-date { max-width: 220px; }
+.batch-code-field { max-width: 320px; }
 .receive-row { display: grid; grid-template-columns: minmax(150px, 1.2fr) repeat(5, minmax(96px, 120px)); gap: var(--sp-3); align-items: start; padding: var(--sp-3) var(--sp-4); }
 .receive-row + .receive-row { border-top: 1px solid var(--border); }
 .receive-item { display: grid; gap: 2px; padding-top: 22px; }

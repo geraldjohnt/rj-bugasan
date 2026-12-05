@@ -18,8 +18,8 @@ import {
 import { takenCostC, avgUnitCostC, batchesOf, redateBatch } from '../domain/batches.js';
 import { lineCostOf } from '../domain/reports.js';
 import { logWrite } from './activityLog.js';
-import { assertOnline, coverItemsIn, supplierCodeIn } from './inventoryService.js';
-import { BATCH_SOURCE, addBatch, batchIdFor, batchCounterId, supplierCode } from '../domain/batches.js';
+import { assertOnline, coverItemsIn, batchCodesInUse, assertBatchCodeFree, renameBatch } from './inventoryService.js';
+import { BATCH_SOURCE, addBatch, supplierCode, normalizeBatchCode, baseBatchCode } from '../domain/batches.js';
 import { writeItemMovement } from './salesService.js';
 
 const stamp = (adapter, actor) => ({ updatedAt: adapter.serverTime(), updatedBy: actor.uid });
@@ -148,9 +148,9 @@ export async function updateRestock(adapter, actor, id, data) {
 }
 
 /**
- * Receive goods (BR-061, BR-062, D-050, D-051). input: { date, lines: [{ itemId, qtyH, unitCostC, priceC, updateCost }] }.
- * The delivery becomes ONE batch id RJ-RS-<supplier code>-NNNN shared by its item lines; each line keeps its own cost
- * and cash price. updateCost: also make this cost and price the item's defaults for new stock.
+ * Receive goods (BR-061, BR-062, D-050, D-096). input: { date, batchCode, lines: [{ itemId, qtyH, unitCostC, priceC, updateCost }] }.
+ * The delivery becomes ONE batch with the typed code (D-096: required, unique everywhere) shared by its item lines;
+ * each line keeps its own cost and cash price. updateCost: also make this cost and price the item's defaults for new stock.
  * input.expenses (D-060, D-062): [{ name, amountC }] — each becomes an expense (category Restock) linked to this delivery.
  * lines[].expenseC (D-065, D-093): the line's own expense (total) — kept on the receipt line only, for the cost per unit;
  * it is not put on the Expenses page.
@@ -159,6 +159,7 @@ export async function updateRestock(adapter, actor, id, data) {
  */
 export async function receiveRestock(adapter, actor, id, input) {
   assertOnline();
+  const batchId = assertBatchCodeFree(await batchCodesInUse(adapter), input.batchCode);
   const expenseLines = checkExpenseLines(input.expenses || []).map((e) => ({ name: e.name, amountC: e.amountC, expenseId: adapter.newId() }));
   return adapter.runTransaction(async (tx) => {
     const r = await readDoc(tx, 'restocks', id, 'This restock no longer exists.');
@@ -169,19 +170,16 @@ export async function receiveRestock(adapter, actor, id, input) {
       if (it.status !== 'ACTIVE') throw new DomainError('ARCHIVED', `Restore ${it.name} before receiving it.`);
       raw[l.itemId] = it;
     }
-    const supplier = await readDoc(tx, 'suppliers', r.supplierId, 'The supplier of this order no longer exists.');
-    const code = await supplierCodeIn(tx, supplier);
-    const counter = batchCounterId(code.code);
-    const cs = await tx.get('counters', counter);
-    const seq = cs.exists && Number.isInteger(cs.data.next) ? cs.data.next : 1;
-    const batchId = batchIdFor(code.code, seq);
+    // D-096: re-check the typed code against the items of this delivery inside the transaction.
+    for (const it of Object.values(raw)) {
+      if ((it.batches || []).some((b) => baseBatchCode(b.id) === batchId)) throw new DomainError('DUPLICATE_BATCH_CODE', `Batch code ${batchId} is already used.`, { field: 'batchCode' });
+    }
     // D-055: older stock not in a batch becomes the first batch before this delivery is added.
     const cover = await coverItemsIn(tx, raw, input.date);
     const items = cover.items;
 
     // ---- writes
-    code.commit(); cover.commit();
-    tx.set('counters', counter, { next: seq + 1 });
+    cover.commit();
     const wanted = new Map((input.lines || []).map((l) => [l.itemId, l]));
     const costChanges = {};
     const creditChanges = {};
@@ -245,6 +243,17 @@ const restockExpenseDoc = (adapter, actor, { restockId, batchId, date, name, amo
  */
 export async function editReceipt(adapter, actor, id, batchId, input) {
   assertOnline();
+  // D-096: a new batch code renames the delivery's batch everywhere first (own transaction), then the rest is edited.
+  let renamed = null;
+  if (input.batchCode !== undefined && normalizeBatchCode(input.batchCode) !== baseBatchCode(batchId)) {
+    renamed = await renameBatch(adapter, actor, batchId, input.batchCode);
+    batchId = renamed.to;
+  }
+  const r = await editReceiptFields(adapter, actor, id, batchId, input);
+  return renamed ? { ...r, changed: true, batchId, renamed: true, salesRenamed: renamed.salesUpdated } : r;
+}
+
+async function editReceiptFields(adapter, actor, id, batchId, input) {
   const newIds = (input.expenses || []).map(() => adapter.newId());
   // Firestore transactions cannot query: find candidate sales first, re-read them inside the transaction.
   const pre = await adapter.get('restocks', id);

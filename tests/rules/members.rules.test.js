@@ -15,14 +15,16 @@ import { validateItemForm } from '../../src/domain/inventory.js';
 import { validateCustomerForm } from '../../src/domain/customers.js';
 import { validateSupplierForm, validateRestockForm, validateExpenseForm } from '../../src/domain/purchasing.js';
 import { validateEventForm } from '../../src/domain/calendar.js';
-import { createItem, updateItem, adjustStock, ensureBatches } from '../../src/data/inventoryService.js';
+import { createItem, updateItem, adjustStock, ensureBatches, updateBatch } from '../../src/data/inventoryService.js';
 import { createCustomer, updateCustomer, setCustomerStatus, ensureWalkIn } from '../../src/data/customerService.js';
 import { createSale, cancelSale, updateFulfillment } from '../../src/data/salesService.js';
 import { recordPayment, voidPayment } from '../../src/data/paymentService.js';
-import { createSupplier, createRestock, receiveRestock, cancelRestock, createExpense, voidExpense } from '../../src/data/purchasingService.js';
+import { createSupplier, createRestock, receiveRestock, cancelRestock, createExpense, voidExpense, editReceipt } from '../../src/data/purchasingService.js';
 import { createEvent, updateEvent, deleteEvent } from '../../src/data/calendarService.js';
 import { saveSalesSettings } from '../../src/data/settingsRepo.js';
 import { DEFAULT_SALES_SETTINGS } from '../../src/domain/sales.js';
+let batchCodeSeq = 0;
+const nextBatchCode = () => `B-${String(++batchCodeSeq).padStart(4, '0')}`; // D-096: batch codes are typed
 /** D-094: SKUs are typed by hand; tests derive a unique one from the item name. */
 const skuFor = (o = {}) => String(o.name || 'Dinorado 50kg Sack').toUpperCase().replace(/[^A-Z0-9]+/g, '-');
 
@@ -61,7 +63,7 @@ async function seedMember(perms, o = {}) {
 }
 async function ownerData() {
   const a = adapterAs(OWNER);
-  const itemId = await createItem(a, ownerActor, validateItemForm({ sku: 'DINORADO-50KG-SACK', name: 'Dinorado 50kg Sack', unit: 'SACK', sackWeightKg: '50', priceC: '2500', costC: '2200', minStock: '', openingQty: '10', openingDate: D }).data);
+  const itemId = await createItem(a, ownerActor, validateItemForm({ openingBatchCode: 'OB-' + ('DINORADO-50KG-SACK'), sku: 'DINORADO-50KG-SACK', name: 'Dinorado 50kg Sack', unit: 'SACK', sackWeightKg: '50', priceC: '2500', costC: '2200', minStock: '', openingQty: '10', openingDate: D }).data);
   const custId = await createCustomer(a, ownerActor, validateCustomerForm({ name: 'Aling Nena', type: 'Store', contactNumber: '0917 123 4567' }).data);
   await ensureWalkIn(a, ownerActor);
   return { itemId, custId };
@@ -133,7 +135,7 @@ test('Sales add: a member can sell (stock, counters, payment, customer summary) 
   await denied(cancelSale(a, mActor, r.saleId, 'x'));
   await denied(updateFulfillment(a, mActor, r.saleId, { fulfillment: 'DELIVERED', deliveryDate: D, notes: '' }));
   await denied(recordPayment(a, mActor, { saleId: r.saleId, date: TODAY, amountC: 1000, method: 'CASH' }, TODAY));
-  await denied(updateItem(a, mActor, itemId, validateItemForm({ sku: 'RENAMED', name: 'Renamed', unit: 'SACK', sackWeightKg: '50', priceC: '2500', costC: '2200', minStock: '', openingQty: '' }).data));
+  await denied(updateItem(a, mActor, itemId, validateItemForm({ openingBatchCode: 'OB-' + ('RENAMED'), sku: 'RENAMED', name: 'Renamed', unit: 'SACK', sackWeightKg: '50', priceC: '2500', costC: '2200', minStock: '', openingQty: '' }).data));
   await denied(adjustStock(a, mActor, { itemId, direction: 'OUT', qtyH: 100, reason: 'Spillage', note: '', date: D }));
   await assertFails(dbAs(M).doc(`items/${itemId}`).update({ name: 'x', nameLower: 'x' }));
 });
@@ -157,7 +159,7 @@ test('Items: view only cannot write; add / edit / delete map to create / edit / 
   const { itemId } = await ownerData();
   await seedMember({ items: { view: true } });
   const a = adapterAs(M);
-  const form = (o) => validateItemForm({ sku: skuFor({ name: 'Jasmine 25kg', ...o }), name: 'Jasmine 25kg', unit: 'SACK', sackWeightKg: '25', priceC: '1500', costC: '1300', minStock: '', openingQty: '2', openingDate: D, ...o }).data;
+  const form = (o) => validateItemForm({ openingBatchCode: 'OB-' + (skuFor({ name: 'Jasmine 25kg', ...o })), sku: skuFor({ name: 'Jasmine 25kg', ...o }), name: 'Jasmine 25kg', unit: 'SACK', sackWeightKg: '25', priceC: '1500', costC: '1300', minStock: '', openingQty: '2', openingDate: D, ...o }).data;
   await denied(createItem(a, mActor, form()));
   await assertSucceeds(dbAs(M).doc(`items/${itemId}`).get());
   // first batches are filled in by whoever opens the list (allowed for any active user); SKUs are not (D-094)
@@ -199,12 +201,12 @@ test('Restocks, suppliers and expenses follow their own permissions', async () =
   const a = adapterAs(M);
   await denied(createSupplier(a, mActor, validateSupplierForm({ name: 'Other' }).data));
   const id = await createRestock(a, mActor, order);
-  await denied(receiveRestock(a, mActor, id, { date: D, lines: [{ itemId, qtyH: 200, unitCostC: 220000 }] }));
+  await denied(receiveRestock(a, mActor, id, { batchCode: nextBatchCode(), date: D, lines: [{ itemId, qtyH: 200, unitCostC: 220000 }] }));
   await denied(cancelRestock(a, mActor, id, 'x'));
   const ex = await createExpense(a, mActor, validateExpenseForm({ date: D, category: 'Rent', amount: '5000' }).data);
   await denied(voidExpense(a, mActor, ex, 'Twice'));
   await seedMember({ restocks: { edit: true, delete: true }, expenses: { delete: true } });
-  await receiveRestock(a, mActor, id, { date: D, lines: [{ itemId, qtyH: 200, unitCostC: 220000 }], expenses: [{ name: 'Trucking', amountC: 50000 }] });
+  await receiveRestock(a, mActor, id, { batchCode: nextBatchCode(), date: D, lines: [{ itemId, qtyH: 200, unitCostC: 220000 }], expenses: [{ name: 'Trucking', amountC: 50000 }] });
   assert.equal((await a.get('items', itemId)).qtyH, 1200);
   await voidExpense(a, mActor, ex, 'Twice');
   const id2 = await createRestock(adapterAs(OWNER), ownerActor, order);
@@ -233,4 +235,34 @@ test('switched-off members get nothing', async () => {
   await seedMember(fullPermissions(), { active: false });
   await assertFails(dbAs(M).collection('items').get());
   await assertFails(dbAs(M).doc('settings/general').get());
+});
+
+test('D-096: renaming a batch code needs Items → Edit (batch page) or Restocks → Edit (delivery); it rewrites delivery, expense and sale', async () => {
+  const a = adapterAs(OWNER);
+  const { itemId } = await ownerData();
+  const supId = await createSupplier(a, ownerActor, validateSupplierForm({ name: 'Golden Grains' }).data);
+  const items = { [itemId]: { id: itemId, ...(await a.get('items', itemId)) } };
+  const rid = await createRestock(a, ownerActor, validateRestockForm({ supplierId: supId, orderDate: D, lines: [{ itemId, qty: '3', unitCost: '2200' }] }, items).data);
+  await receiveRestock(a, ownerActor, rid, { batchCode: 'GGT-1', date: D, lines: [{ itemId, qtyH: 300, unitCostC: 220000, priceC: 250000 }], expenses: [{ name: 'Trucking', amountC: 50000 }] });
+  const sale = await createSale(a, ownerActor, { saleDate: D, customerId: 'WALK_IN', lines: [{ itemId, qtyH: 100, batchId: 'GGT-1' }], terms: 'FULL', method: 'CASH' }, undefined, TODAY);
+  const m = wrapFirestore(dbAs(M), firebase.firestore.FieldValue);
+  // no edit permission on items or restocks: refused
+  await seedMember({ items: { view: true }, restocks: { view: true } });
+  await denied(updateBatch(m, mActor, itemId, 'GGT-1', { unitCost: '2200', price: '2500', code: 'GGT-2' }));
+  // Items → Edit only (Batches → Edit)
+  await seedMember({ items: { view: true, edit: true } });
+  await updateBatch(m, mActor, itemId, 'GGT-1', { unitCost: '2200', price: '2500', code: 'GGT-2' });
+  assert.equal((await a.get('restocks', rid)).receipts[0].batchId, 'GGT-2');
+  assert.equal((await a.get('sales', sale.saleId)).lines[0].batches[0].batchId, 'GGT-2');
+  assert.equal((await a.query('expenses', {})).find((e) => e.category === 'Restock').batchId, 'GGT-2');
+  // Restocks → Edit only (Edit delivery)
+  await seedMember({ restocks: { view: true, edit: true } });
+  const r = await editReceipt(m, mActor, rid, 'GGT-2', { batchCode: 'GGT-3', lines: [{ itemId, unitCostC: 220000, priceC: 250000 }], expenses: (await a.get('restocks', rid)).receipts[0].expenses });
+  assert.equal(r.batchId, 'GGT-3');
+  assert.equal((await a.get('items', itemId)).batches.find((b) => b.id === 'GGT-3').qtyH, 200);
+  assert.equal((await a.get('sales', sale.saleId)).lines[0].batchPicked, 'GGT-3');
+  // a direct write may change only an expense's batchId, nothing else
+  const exp = (await a.query('expenses', {})).find((e) => e.category === 'Restock');
+  await assertFails(dbAs(M).doc(`expenses/${exp.id}`).update({ batchId: 'X', amountC: 1 }));
+  await assertSucceeds(dbAs(M).doc(`expenses/${exp.id}`).update({ batchId: 'GGT-3' }));
 });

@@ -20,7 +20,7 @@ const TODAY = '2026-11-25';
 
 async function setup(dueDates = ['2026-11-20', '2026-11-30']) {
   const db = createMockAdapter();
-  const sackId = await createItem(db, actor, validateItemForm({ sku: 'DINORADO-50KG-SACK', name: 'Dinorado 50kg Sack', unit: 'SACK', sackWeightKg: '50', priceC: '2500', costC: '2200', minStock: '', openingDate: D, openingQty: '10' }).data);
+  const sackId = await createItem(db, actor, validateItemForm({ openingBatchCode: 'OB-' + ('DINORADO-50KG-SACK'), sku: 'DINORADO-50KG-SACK', name: 'Dinorado 50kg Sack', unit: 'SACK', sackWeightKg: '50', priceC: '2500', costC: '2200', minStock: '', openingDate: D, openingQty: '10' }).data);
   const custId = await createCustomer(db, actor, validateCustomerForm({ name: 'Aling Nena', type: 'Store', contactNumber: '0917 123 4567', creditLimit: '10000' }).data);
   const r = await createSale(db, actor, { saleDate: D, customerId: custId, lines: [{ itemId: sackId, qtyH: 100, unitPriceC: 250000 }], discount: { type: 'NONE' }, terms: 'INSTALLMENT', method: 'CASH',
     plan: { count: 2, frequency: 'MONTHLY_15', downPaymentC: 0, dueDates } }, undefined, D);

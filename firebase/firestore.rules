@@ -357,6 +357,10 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lines', 'costC', 'updatedAt', 'updatedBy'])
         && request.resource.data.lines is list && request.resource.data.lines.size() == resource.data.lines.size()
         && nonNegInt(request.resource.data.costC);
+      // D-096: renaming a batch code rewrites it on the sale lines that took stock from that batch (lines only).
+      allow update: if (can('restocks', 'edit') || can('items', 'edit')) && resource.data.status == 'ACTIVE'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lines', 'updatedAt', 'updatedBy'])
+        && request.resource.data.lines is list && request.resource.data.lines.size() == resource.data.lines.size();
       allow delete: if false;
     }
 
@@ -460,6 +464,10 @@ service cloud.firestore {
         && resource.data.status == 'RECEIVED' && request.resource.data.status == 'RECEIVED'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['receipts', 'orderDate', 'updatedAt', 'updatedBy'])   // D-092: orderDate moves back with a corrected received date
         && request.resource.data.receipts.size() == resource.data.receipts.size();
+      // D-096: renaming a batch code from Items → item → Batches rewrites the code on the deliveries that carry it.
+      allow update: if can('items', 'edit') && validRestock(request.resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['receipts', 'updatedAt', 'updatedBy'])
+        && request.resource.data.receipts.size() == resource.data.receipts.size();
       allow delete: if false;
     }
 
@@ -495,6 +503,10 @@ service cloud.firestore {
         && isDate(request.resource.data.date)
         && request.resource.data.amountC is int && request.resource.data.amountC > 0
         && request.resource.data.note is string && request.resource.data.note.size() > 0 && request.resource.data.note.size() <= 60;
+      // D-096: a Restock expense follows its delivery's batch code when the code is renamed (any status).
+      allow update: if (can('restocks', 'edit') || can('items', 'edit')) && resource.data.category == 'Restock'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['batchId', 'updatedAt', 'updatedBy'])
+        && request.resource.data.batchId is string && request.resource.data.batchId.size() > 0 && request.resource.data.batchId.size() <= 40;
       allow delete: if false;
     }
 

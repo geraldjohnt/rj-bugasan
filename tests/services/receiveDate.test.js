@@ -10,6 +10,8 @@ import { validateSupplierForm, validateRestockForm, planReceiptEdit } from '../.
 import { redateBatch } from '../../src/domain/batches.js';
 import { createItem } from '../../src/data/inventoryService.js';
 import { createSupplier, createRestock, receiveRestock, editReceipt } from '../../src/data/purchasingService.js';
+let batchCodeSeq = 0;
+const nextBatchCode = () => `B-${String(++batchCodeSeq).padStart(4, '0')}`; // D-096: batch codes are typed
 /** D-094: SKUs are typed by hand; tests derive a unique one from the item name. */
 const skuFor = (o = {}) => String(o.name || 'Dinorado 50kg Sack').toUpperCase().replace(/[^A-Z0-9]+/g, '-');
 
@@ -44,7 +46,7 @@ test('planReceiptEdit: date change, order date moves back, no future dates', () 
 
 async function setup() {
   const db = createMockAdapter();
-  const item = (o) => validateItemForm({ sku: skuFor(o), unit: 'SACK', sackWeightKg: '50', priceC: '2800', costC: '2500', minStock: '', openingDate: '2026-10-01', openingQty: '', ...o }).data;
+  const item = (o) => validateItemForm({ openingBatchCode: 'OB-' + (skuFor(o)), sku: skuFor(o), unit: 'SACK', sackWeightKg: '50', priceC: '2800', costC: '2500', minStock: '', openingDate: '2026-10-01', openingQty: '', ...o }).data;
   const sackId = await createItem(db, actor, item({ name: 'Dinorado 50kg Sack' }));
   const supId = await createSupplier(db, actor, validateSupplierForm({ name: 'Golden Grains' }).data);
   const items = Object.fromEntries((await db.query('items', {})).map((i) => [i.id, i]));
@@ -55,20 +57,20 @@ async function setup() {
 test('receiving an old delivery dated before the order moves the order date back', async () => {
   const { db, sackId, order } = await setup();
   const rid = await createRestock(db, actor, order('10'));
-  await receiveRestock(db, actor, rid, { date: '2026-11-02', today: TODAY, lines: [{ itemId: sackId, qtyH: 1000, unitCostC: 250000, priceC: 280000 }] });
+  await receiveRestock(db, actor, rid, { batchCode: nextBatchCode(), date: '2026-11-02', today: TODAY, lines: [{ itemId: sackId, qtyH: 1000, unitCostC: 250000, priceC: 280000 }] });
   const r = await db.get('restocks', rid);
   assert.equal(r.receipts[0].date, '2026-11-02');
   assert.equal(r.orderDate, '2026-11-02');
   assert.equal((await db.get('items', sackId)).batches[0].date, '2026-11-02');
-  await assert.rejects(receiveRestock(db, actor, await createRestock(db, actor, order('1')), { date: '2026-12-09', today: TODAY, lines: [{ itemId: sackId, qtyH: 100, unitCostC: 250000 }] }), { code: 'INVALID_DATE' });
+  await assert.rejects(receiveRestock(db, actor, await createRestock(db, actor, order('1')), { batchCode: nextBatchCode(), date: '2026-12-09', today: TODAY, lines: [{ itemId: sackId, qtyH: 100, unitCostC: 250000 }] }), { code: 'INVALID_DATE' });
 });
 
 test('correcting the received date after receiving: batch order, expenses, order date, activity log', async () => {
   const { db, sackId, order } = await setup();
   const r1 = await createRestock(db, actor, order('10'));
-  const a = await receiveRestock(db, actor, r1, { date: '2026-11-20', lines: [{ itemId: sackId, qtyH: 1000, unitCostC: 240000, priceC: 280000 }] });
+  const a = await receiveRestock(db, actor, r1, { batchCode: nextBatchCode(), date: '2026-11-20', lines: [{ itemId: sackId, qtyH: 1000, unitCostC: 240000, priceC: 280000 }] });
   const r2 = await createRestock(db, actor, order('10'));
-  const b = await receiveRestock(db, actor, r2, { date: TODAY, lines: [{ itemId: sackId, qtyH: 1000, unitCostC: 250000, priceC: 280000, expenseC: 5000 }], expenses: [{ name: 'Trucking', amountC: 20000 }] });
+  const b = await receiveRestock(db, actor, r2, { batchCode: nextBatchCode(), date: TODAY, lines: [{ itemId: sackId, qtyH: 1000, unitCostC: 250000, priceC: 280000, expenseC: 5000 }], expenses: [{ name: 'Trucking', amountC: 20000 }] });
   assert.deepEqual((await db.get('items', sackId)).batches.map((x) => x.id), [a.batchId, b.batchId]);
 
   const res = await editReceipt(db, actor, r2, b.batchId, { date: '2026-11-01', today: TODAY, lines: [{ itemId: sackId, unitCostC: 250000, priceC: 280000, expenseC: 5000 }], expenses: (await db.get('restocks', r2)).receipts[0].expenses });

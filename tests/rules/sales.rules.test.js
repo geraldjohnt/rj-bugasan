@@ -42,7 +42,7 @@ beforeEach(async () => {
 
 async function setup() {
   const a = adapterAs(OWNER);
-  const itemId = await createItem(a, actor, validateItemForm({ sku: 'DINORADO-50KG-SACK', name: 'Dinorado 50kg Sack', unit: 'SACK', sackWeightKg: '50', priceC: '2500', costC: '2200', minStock: '', openingQty: '10', openingDate: D }).data);
+  const itemId = await createItem(a, actor, validateItemForm({ openingBatchCode: 'OB-' + ('DINORADO-50KG-SACK'), sku: 'DINORADO-50KG-SACK', name: 'Dinorado 50kg Sack', unit: 'SACK', sackWeightKg: '50', priceC: '2500', costC: '2200', minStock: '', openingQty: '10', openingDate: D }).data);
   const custId = await createCustomer(a, actor, validateCustomerForm({ name: 'Aling Nena', type: 'Store', contactNumber: '0917 123 4567' }).data);
   return { a, itemId, custId };
 }

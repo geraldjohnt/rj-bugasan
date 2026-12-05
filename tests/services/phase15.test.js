@@ -9,12 +9,14 @@ import { validateItemForm } from '../../src/domain/inventory.js';
 import { validateSupplierForm, validateRestockForm, expenseBreakdown, receiptExpensesC, restockExpensesC, restockItemExpensesC, expenseNameSuggestions, isRestockExpense, isOldItemRestockExpense } from '../../src/domain/purchasing.js';
 import { createItem, updateItem } from '../../src/data/inventoryService.js';
 import { createSupplier, createRestock, receiveRestock, editReceipt, voidExpense } from '../../src/data/purchasingService.js';
+let batchCodeSeq = 0;
+const nextBatchCode = () => `B-${String(++batchCodeSeq).padStart(4, '0')}`; // D-096: batch codes are typed
 /** D-094: SKUs are typed by hand; tests derive a unique one from the item name. */
 const skuFor = (o = {}) => String(o.name || 'Dinorado 50kg Sack').toUpperCase().replace(/[^A-Z0-9]+/g, '-');
 
 const actor = { uid: 'u1', displayName: 'Owner' };
 const D = '2026-11-10';
-const item = (o) => validateItemForm({ sku: skuFor(o), unit: 'SACK', sackWeightKg: '50', priceC: '2800', costC: '2500', minStock: '', openingDate: D, openingQty: '', ...o }).data;
+const item = (o) => validateItemForm({ openingBatchCode: 'OB-' + (skuFor(o)), sku: skuFor(o), unit: 'SACK', sackWeightKg: '50', priceC: '2800', costC: '2500', minStock: '', openingDate: D, openingQty: '', ...o }).data;
 
 async function setup() {
   const db = createMockAdapter();
@@ -39,7 +41,7 @@ test('D-065 breakdown: the line expense stays on its line; shared lines are spli
 
 test('D-065/D-093 receiving: line expense stays on the receipt (not the Expenses page); credit price updates the item', async () => {
   const { db, sackId, otherId, rid } = await setup();
-  const r = await receiveRestock(db, actor, rid, { date: D, lines: [
+  const r = await receiveRestock(db, actor, rid, { batchCode: nextBatchCode(), date: D, lines: [
     { itemId: sackId, qtyH: 15000, unitCostC: 250000, priceC: 280000, expenseC: 150000, creditC: 310000 },
     { itemId: otherId, qtyH: 1000, unitCostC: 100000, priceC: 120000, expenseC: 0, creditC: null },
   ], expenses: [{ name: 'Trucking', amountC: 600000 }] });
@@ -70,7 +72,7 @@ test('D-065/D-093 receiving: line expense stays on the receipt (not the Expenses
 
 test('D-065/D-093 edit delivery: line expense added, changed and removed on the receipt only; credit price updates the item', async () => {
   const { db, sackId, otherId, rid } = await setup();
-  const r = await receiveRestock(db, actor, rid, { date: D, lines: [{ itemId: sackId, qtyH: 1000, unitCostC: 250000, priceC: 280000, expenseC: 10000 }, { itemId: otherId, qtyH: 500, unitCostC: 100000, priceC: 120000 }] });
+  const r = await receiveRestock(db, actor, rid, { batchCode: nextBatchCode(), date: D, lines: [{ itemId: sackId, qtyH: 1000, unitCostC: 250000, priceC: 280000, expenseC: 10000 }, { itemId: otherId, qtyH: 500, unitCostC: 100000, priceC: 120000 }] });
   const lines = (o = {}) => [{ itemId: sackId, unitCostC: 250000, priceC: 280000, ...o.sack }, { itemId: otherId, unitCostC: 100000, priceC: 120000, ...o.other }];
   const e1 = await editReceipt(db, actor, rid, r.batchId, { lines: lines({ sack: { expenseC: 20000 }, other: { expenseC: 5000, creditC: 130000 } }), expenses: [] });
   assert.equal(e1.changed, true);
@@ -92,7 +94,7 @@ test('D-065/D-093 edit delivery: line expense added, changed and removed on the 
 
 test('D-093: an item expense saved on the Expenses page before D-093 is left as it is and can be voided there', async () => {
   const { db, sackId, rid } = await setup();
-  const r = await receiveRestock(db, actor, rid, { date: D, lines: [{ itemId: sackId, qtyH: 1000, unitCostC: 250000, priceC: 280000, expenseC: 10000 }], expenses: [{ name: 'Trucking', amountC: 3000 }] });
+  const r = await receiveRestock(db, actor, rid, { batchCode: nextBatchCode(), date: D, lines: [{ itemId: sackId, qtyH: 1000, unitCostC: 250000, priceC: 280000, expenseC: 10000 }], expenses: [{ name: 'Trucking', amountC: 3000 }] });
   // simulate data written by D-065: a linked Restock expense with itemId, referenced by the receipt line
   const rs = await db.get('restocks', rid);
   const old = { date: D, category: 'Restock', amountC: 10000, note: 'Dinorado 50kg Sack', restockId: rid, batchId: r.batchId, itemId: sackId, status: 'ACTIVE', void: null };

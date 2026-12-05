@@ -131,6 +131,7 @@ await step('Receive part of it at a new cost: update-cost box is pre-checked; st
   const box = page.locator('.dialog label.checkbox:has-text("default cost and price") input');
   expect(await box.isChecked(), 'update cost not pre-checked');
   await shot('41-receive');
+  await field('Batch code').fill('e2e-RS-1');   // D-096: typed batch code
   await page.click('.dialog-footer button:has-text("Receive and add to stock")');
   await toast('The rest is still to come');
   await page.waitForSelector('.badge:text-is("Partially received")');
@@ -165,6 +166,7 @@ await step('Receive the rest without updating cost: order becomes Received and i
   expect(await page.inputValue('input[aria-label="Received Dinorado 50kg Sack"]') === '2', 'remaining not prefilled');
   await page.fill('input[aria-label="Unit cost Dinorado 50kg Sack"]', '3100');
   await page.locator('.dialog label.checkbox:has-text("default cost and price") input').first().uncheck();
+  await field('Batch code').fill('e2e-RS-2');   // D-096: typed batch code
   await page.click('.dialog-footer button:has-text("Receive and add to stock")');
   await toast('is complete');
   await page.waitForSelector('.badge:text-is("Received")');

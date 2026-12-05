@@ -6,7 +6,7 @@ import { DomainError } from './errors.js';
 import { UNITS, parseQty, validateQty, formatQty } from './quantity.js';
 import { parseMoney, mulDivRound } from './money.js';
 import { isValidDate } from './dates.js';
-import { batchStockValueC } from './batches.js';
+import { batchStockValueC, batchCodeError, normalizeBatchCode } from './batches.js';
 
 export const MOVEMENT_TYPES = {
   OPENING: 'OPENING',
@@ -74,7 +74,7 @@ const trim = (v) => String(v ?? '').trim();
  * opts: { isNew, existingNames: Set of lower-case names of other ACTIVE items,
  *         existingSkus: optional Set of upper-case SKUs of the other items (D-094 duplicate check as you type) }
  */
-export function validateItemForm(form, { isNew = true, existingNames = new Set(), existingSkus = null } = {}) {
+export function validateItemForm(form, { isNew = true, existingNames = new Set(), existingSkus = null, existingBatchCodes = null } = {}) {
   const errors = {};
   const data = {};
   const unit = form.unit;
@@ -128,6 +128,11 @@ export function validateItemForm(form, { isNew = true, existingNames = new Set()
       try { data.openingQtyH = parseQty(form.openingQty, unit) ?? 0; } catch (e) { errors.openingQty = e.message; }
       if (data.openingQtyH > 0 && !isValidDate(form.openingDate)) errors.openingDate = 'Enter a valid date.';
       data.openingDate = form.openingDate;
+      // D-096: opening stock becomes the first batch, with a typed code.
+      if (data.openingQtyH > 0) {
+        const err = batchCodeError(form.openingBatchCode, { used: existingBatchCodes });
+        if (err) errors.openingBatchCode = err; else data.openingBatchCode = normalizeBatchCode(form.openingBatchCode);
+      }
     }
   }
   return { data, errors };

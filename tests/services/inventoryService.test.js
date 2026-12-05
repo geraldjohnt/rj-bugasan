@@ -12,7 +12,7 @@ const skuFor = (o = {}) => String(o.name || 'Dinorado 50kg Sack').toUpperCase().
 const actor = { uid: 'u1', displayName: 'Owner' };
 const D = '2026-11-25';
 const itemData = (o = {}) => {
-  const { data, errors } = validateItemForm({ sku: skuFor(o), name: 'Dinorado 50kg Sack', unit: 'SACK', sackWeightKg: '50', priceC: '3250', costC: '2900', minStock: '5', openingQty: '10', openingDate: D, ...o });
+  const { data, errors } = validateItemForm({ openingBatchCode: 'OB-' + (skuFor(o)), sku: skuFor(o), name: 'Dinorado 50kg Sack', unit: 'SACK', sackWeightKg: '50', priceC: '3250', costC: '2900', minStock: '5', openingQty: '10', openingDate: D, ...o });
   assert.deepEqual(errors, {});
   return data;
 };

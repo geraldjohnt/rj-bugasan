@@ -16,6 +16,8 @@ import {
 import { createEvent, updateEvent, deleteEvent } from '../../src/data/calendarService.js';
 import { loadSampleData } from '../../src/data/sampleData.js';
 import { salesSummary, profitAndLoss } from '../../src/domain/reports.js';
+let batchCodeSeq = 0;
+const nextBatchCode = () => `B-${String(++batchCodeSeq).padStart(4, '0')}`; // D-096: batch codes are typed
 /** D-094: SKUs are typed by hand; tests derive a unique one from the item name. */
 const skuFor = (o = {}) => String(o.name || 'Dinorado 50kg Sack').toUpperCase().replace(/[^A-Z0-9]+/g, '-');
 
@@ -24,7 +26,7 @@ const D = '2026-11-10';
 
 async function setup() {
   const db = createMockAdapter();
-  const item = (o) => validateItemForm({ sku: skuFor(o), unit: 'SACK', sackWeightKg: '50', priceC: '3250', costC: '2900', minStock: '', openingDate: D, ...o }).data;
+  const item = (o) => validateItemForm({ openingBatchCode: 'OB-' + (skuFor(o)), sku: skuFor(o), unit: 'SACK', sackWeightKg: '50', priceC: '3250', costC: '2900', minStock: '', openingDate: D, ...o }).data;
   const sackId = await createItem(db, actor, item({ name: 'Dinorado 50kg Sack', openingQty: '2' }));
   const kgId = await createItem(db, actor, item({ name: 'Dinorado per KG', unit: 'KG', priceC: '68', costC: '58', openingQty: '' }));
   const supId = await createSupplier(db, actor, validateSupplierForm({ name: 'Golden Grains Trading', contactNumber: '0917 555 9000' }).data);
@@ -68,7 +70,7 @@ test('restock: order changes no stock; partial receipt with cost update; full re
   const id2 = await createRestock(db, actor, order([{ itemId: kgId, qty: '5', unitCost: '58' }]).data);
   assert.equal(id2, 'RS-2026-00002');
 
-  const r1 = await receiveRestock(db, actor, id, { date: '2026-11-12', lines: [{ itemId: sackId, qtyH: 600, unitCostC: 295000, updateCost: true }, { itemId: kgId, qtyH: 0, unitCostC: 5800 }] });
+  const r1 = await receiveRestock(db, actor, id, { batchCode: nextBatchCode(), date: '2026-11-12', lines: [{ itemId: sackId, qtyH: 600, unitCostC: 295000, updateCost: true }, { itemId: kgId, qtyH: 0, unitCostC: 5800 }] });
   assert.equal(r1.status, 'PARTIALLY_RECEIVED');
   const sack = await db.get('items', sackId);
   assert.equal(sack.qtyH, 800);
@@ -78,16 +80,16 @@ test('restock: order changes no stock; partial receipt with cost update; full re
   assert.equal(mv[0].type, 'RESTOCK_RECEIPT');
   assert.equal(mv[0].unitCostC, 295000);
 
-  await assert.rejects(receiveRestock(db, actor, id, { date: '2026-11-13', lines: [{ itemId: sackId, qtyH: 500, unitCostC: 295000 }] }), { code: 'OVER_RECEIVE' });
+  await assert.rejects(receiveRestock(db, actor, id, { batchCode: nextBatchCode(), date: '2026-11-13', lines: [{ itemId: sackId, qtyH: 500, unitCostC: 295000 }] }), { code: 'OVER_RECEIVE' });
   await assert.rejects(cancelRestock(db, actor, id, 'Changed mind'), { code: 'HAS_RECEIPTS' });
 
-  const r2 = await receiveRestock(db, actor, id, { date: '2026-11-14', lines: [{ itemId: sackId, qtyH: 400, unitCostC: 300000, updateCost: false }, { itemId: kgId, qtyH: 5000, unitCostC: 5800, updateCost: true }] });
+  const r2 = await receiveRestock(db, actor, id, { batchCode: nextBatchCode(), date: '2026-11-14', lines: [{ itemId: sackId, qtyH: 400, unitCostC: 300000, updateCost: false }, { itemId: kgId, qtyH: 5000, unitCostC: 5800, updateCost: true }] });
   assert.equal(r2.status, 'RECEIVED');
   assert.equal((await db.get('items', sackId)).costC, 295000, 'cost kept when not ticked');
   assert.equal((await db.get('items', kgId)).qtyH, 5000);
   const r = await db.get('restocks', id);
   assert.equal(r.receipts.length, 2);
-  await assert.rejects(receiveRestock(db, actor, id, { date: '2026-11-15', lines: [{ itemId: sackId, qtyH: 100, unitCostC: 1 }] }), { code: 'RESTOCK_CLOSED' });
+  await assert.rejects(receiveRestock(db, actor, id, { batchCode: nextBatchCode(), date: '2026-11-15', lines: [{ itemId: sackId, qtyH: 100, unitCostC: 1 }] }), { code: 'RESTOCK_CLOSED' });
   const logs = (await db.query('activityLogs', { where: [['entityId', '==', id]] })).map((l) => l.action);
   assert.deepEqual(logs.sort(), ['RESTOCK_CREATE', 'RESTOCK_RECEIVE', 'RESTOCK_RECEIVE']);
   await assertLedger(db);
@@ -96,7 +98,7 @@ test('restock: order changes no stock; partial receipt with cost update; full re
 test('restock: edit an open order (BR-061), cancel when nothing received, close a short delivery (D-038)', async () => {
   const { db, sackId, kgId, items, order, supId } = await setup();
   const id = await createRestock(db, actor, order([{ itemId: sackId, qty: '5', unitCost: '2900' }]).data);
-  await receiveRestock(db, actor, id, { date: D, lines: [{ itemId: sackId, qtyH: 300, unitCostC: 290000 }] });
+  await receiveRestock(db, actor, id, { batchCode: nextBatchCode(), date: D, lines: [{ itemId: sackId, qtyH: 300, unitCostC: 290000 }] });
   const existing = await db.get('restocks', id);
   const edit = validateRestockForm({ supplierId: supId, orderDate: D, expectedDate: '', notes: 'More kg', lines: [{ itemId: sackId, qty: '4', unitCost: '2900' }, { itemId: kgId, qty: '20', unitCost: '57' }] }, items, existing);
   assert.deepEqual(edit.errors, {});
@@ -118,7 +120,7 @@ test('restock: edit an open order (BR-061), cancel when nothing received, close 
   await assert.rejects(closeRestock(db, actor, id2, 'x'), { code: 'NOT_PARTIAL' });
   await cancelRestock(db, actor, id2, 'Ordered by mistake');
   assert.equal((await db.get('restocks', id2)).status, 'CANCELLED');
-  await assert.rejects(receiveRestock(db, actor, id2, { date: D, lines: [{ itemId: kgId, qtyH: 100, unitCostC: 1 }] }), { code: 'RESTOCK_CLOSED' });
+  await assert.rejects(receiveRestock(db, actor, id2, { batchCode: nextBatchCode(), date: D, lines: [{ itemId: kgId, qtyH: 100, unitCostC: 1 }] }), { code: 'RESTOCK_CLOSED' });
 
   await setItemStatus(db, actor, kgId, 'ARCHIVED');
   await assert.rejects(createRestock(db, actor, { ...order([{ itemId: sackId, qty: '1', unitCost: '1' }]).data, lines: [{ itemId: kgId, itemName: 'Dinorado per KG', unit: 'KG', qtyOrderedH: 100, qtyReceivedH: 0, unitCostC: 1 }] }), { code: 'ARCHIVED' });

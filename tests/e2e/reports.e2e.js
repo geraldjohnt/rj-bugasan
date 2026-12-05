@@ -97,7 +97,7 @@ await step('Sales report (this month): one row per batch (D-095), matches the da
   await page.waitForSelector('th:text-is("Batch")');
   const batches = await page.locator('.table tbody tr td:first-child').allInnerTexts();
   expect(batches.length > 0 && new Set(batches.filter((b) => b !== 'No batch')).size === batches.filter((b) => b !== 'No batch').length, 'one row per batch: ' + batches.join('|'));
-  expect(batches.some((b) => /^RJ-RS-/.test(b)), 'batch ids shown: ' + batches.join('|'));
+  expect(batches.some((b) => /^(GGT|NERM|OPEN)-/.test(b)), 'batch ids shown: ' + batches.join('|'));   // D-096: typed sample codes
   // batch rows add up to item revenue (revenue − other charges)
   const foot = await page.locator('.table tfoot td').allInnerTexts();
   const head = await page.locator('.table thead th').allInnerTexts();
