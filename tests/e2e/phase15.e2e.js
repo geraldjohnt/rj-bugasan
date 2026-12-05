@@ -134,6 +134,7 @@ await step('Receive: Received, Unit cost, Expense, Cash price, Credit price; the
   const sum = await page.locator('.dialog .summary-box').innerText();
   expect(sum.includes('Item expenses') && sum.includes('₱500.00') && sum.includes('₱30,500.00'), 'summary: ' + sum);
   await shot('02-receive-item-expense-credit');
+  await field('Batch code').fill('e2e-P15-1');   // D-096: typed batch code
   await page.click('.dialog-footer button:has-text("Receive and add to stock")');
   await toast('Expenses of ₱1,000.00 recorded on the Expenses page');
   // D-093: only the other expenses go to the Expenses page; the item expense stays on the restock

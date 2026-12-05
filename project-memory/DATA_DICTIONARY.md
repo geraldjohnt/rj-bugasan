@@ -155,3 +155,4 @@ at, by, byName, action (e.g. `SALE_CREATE`, `SALE_CANCEL`, `PAYMENT_VOID`, `ITEM
 - **expenses/{id}.itemId** — on Restock expenses made for one item of a delivery (note = item name).
 - **installments/{id}.promises** — `[{ date, amountC, madeOn, paymentId|null, by, at }]`, oldest first, ≤ 30 (D-068). Status (open/kept/missed/replaced) is derived, never stored.
 - activityLogs actions added: `ITEM_SKUS`, `PROMISE_ADD`; PAYMENT_RECORD summary mentions the promised date; RESTOCK_RECEIVE / RESTOCK_RECEIPT_EDIT mention item expenses and credit price changes.
+- **Batch ids (D-096, 2026-12-05)** — `items.batches[].id`, `restocks.receipts[].batchId` / `.lines[].batchId`, `sales.lines[].batches[].batchId` / `batchPicked`, `expenses.batchId`, `inventoryMovements.batches[].batchId` hold the **typed** batch code (upper-case, ≤ 30, `/n` suffix possible inside one item). Earlier `RJ-RS-SUPnnn-NNNN` ids stay. **counters/batch-SUPnnn** are no longer written (only `batch-OLD`).

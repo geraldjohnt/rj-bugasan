@@ -17,6 +17,8 @@ import {
   createSupplier, setSupplierStatus, createRestock, updateRestock, receiveRestock, cancelRestock, closeRestock, createExpense, voidExpense,
 } from '../../src/data/purchasingService.js';
 import { createEvent, updateEvent, deleteEvent } from '../../src/data/calendarService.js';
+let batchCodeSeq = 0;
+const nextBatchCode = () => `B-${String(++batchCodeSeq).padStart(4, '0')}`; // D-096: batch codes are typed
 
 let env;
 const OWNER = { uid: 'owner1', email: 'owner@example.com' };
@@ -41,7 +43,7 @@ beforeEach(async () => {
 
 async function setup() {
   const a = adapterAs(OWNER);
-  const sackId = await createItem(a, actor, validateItemForm({ sku: 'DINORADO-50KG-SACK', name: 'Dinorado 50kg Sack', unit: 'SACK', sackWeightKg: '50', priceC: '3250', costC: '2900', minStock: '', openingQty: '2', openingDate: D }).data);
+  const sackId = await createItem(a, actor, validateItemForm({ openingBatchCode: 'OB-' + ('DINORADO-50KG-SACK'), sku: 'DINORADO-50KG-SACK', name: 'Dinorado 50kg Sack', unit: 'SACK', sackWeightKg: '50', priceC: '3250', costC: '2900', minStock: '', openingQty: '2', openingDate: D }).data);
   const supId = await createSupplier(a, actor, validateSupplierForm({ name: 'Golden Grains' }).data);
   const items = { [sackId]: { id: sackId, ...(await a.get('items', sackId)) } };
   const order = (qty) => validateRestockForm({ supplierId: supId, orderDate: D, expectedDate: '', notes: '', lines: [{ itemId: sackId, qty: String(qty), unitCost: '2900' }] }, items).data;
@@ -54,7 +56,7 @@ test('restock lifecycle through the rules: order, edit, partial receipt with cos
   assert.match(id, /^RS-\d{4}-00001$/);
   const r0 = await a.get('restocks', id);
   await updateRestock(a, actor, id, validateRestockForm({ supplierId: supId, orderDate: D, expectedDate: '2026-11-20', notes: 'edited', lines: [{ itemId: sackId, qty: '8', unitCost: '2950' }] }, items, r0).data);
-  await receiveRestock(a, actor, id, { date: '2026-11-12', lines: [{ itemId: sackId, qtyH: 500, unitCostC: 300000, updateCost: true }] });
+  await receiveRestock(a, actor, id, { batchCode: nextBatchCode(), date: '2026-11-12', lines: [{ itemId: sackId, qtyH: 500, unitCostC: 300000, updateCost: true }] });
   const item = await a.get('items', sackId);
   assert.equal(item.qtyH, 700);
   assert.equal(item.costC, 300000);
@@ -77,7 +79,7 @@ test('restock lifecycle through the rules: order, edit, partial receipt with cos
 test('restock direct writes the rules reject', async () => {
   const { a, sackId, order } = await setup();
   const id = await createRestock(a, actor, order(5));
-  await receiveRestock(a, actor, id, { date: D, lines: [{ itemId: sackId, qtyH: 200, unitCostC: 290000 }] });
+  await receiveRestock(a, actor, id, { batchCode: nextBatchCode(), date: D, lines: [{ itemId: sackId, qtyH: 200, unitCostC: 290000 }] });
   const db = dbAs(OWNER);
   const cur = (await db.doc(`restocks/${id}`).get()).data();
   await assertFails(db.doc(`restocks/${id}`).update({ receipts: [] }));                                          // receipts only grow

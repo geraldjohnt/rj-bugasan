@@ -15,6 +15,8 @@ import { createItem } from '../../src/data/inventoryService.js';
 import { createSupplier, createRestock, receiveRestock, editReceipt } from '../../src/data/purchasingService.js';
 import { createSale } from '../../src/data/salesService.js';
 import { normalizePermissions } from '../../src/domain/permissions.js';
+let batchCodeSeq = 0;
+const nextBatchCode = () => `B-${String(++batchCodeSeq).padStart(4, '0')}`; // D-096: batch codes are typed
 
 let env;
 const OWNER = { uid: 'owner1', email: 'owner@example.com' };
@@ -38,11 +40,11 @@ beforeEach(async () => {
 
 test('receive with expenses, sell, then edit the fully received delivery through the rules', async () => {
   const a = adapterAs(OWNER);
-  const sackId = await createItem(a, actor, validateItemForm({ sku: 'DINORADO-50KG-SACK', name: 'Dinorado 50kg Sack', unit: 'SACK', sackWeightKg: '50', priceC: '2800', costC: '2500', minStock: '', openingQty: '', openingDate: D }).data);
+  const sackId = await createItem(a, actor, validateItemForm({ openingBatchCode: 'OB-' + ('DINORADO-50KG-SACK'), sku: 'DINORADO-50KG-SACK', name: 'Dinorado 50kg Sack', unit: 'SACK', sackWeightKg: '50', priceC: '2800', costC: '2500', minStock: '', openingQty: '', openingDate: D }).data);
   const supId = await createSupplier(a, actor, validateSupplierForm({ name: 'Golden Grains' }).data);
   const items = { [sackId]: { id: sackId, ...(await a.get('items', sackId)) } };
   const rid = await createRestock(a, actor, validateRestockForm({ supplierId: supId, orderDate: D, lines: [{ itemId: sackId, qty: '150', unitCost: '2500' }] }, items).data);
-  const { batchId } = await assertSucceeds(receiveRestock(a, actor, rid, { date: D, lines: [{ itemId: sackId, qtyH: 15000, unitCostC: 250000, priceC: 280000 }],
+  const { batchId } = await assertSucceeds(receiveRestock(a, actor, rid, { batchCode: nextBatchCode(), date: D, lines: [{ itemId: sackId, qtyH: 15000, unitCostC: 250000, priceC: 280000 }],
     expenses: [{ name: 'Trucking', amountC: 400000 }, { name: 'Labor', amountC: 200000 }] }));
   const sale = await createSale(a, actor, { saleDate: '2026-11-12', customerId: 'WALK_IN', lines: [{ itemId: sackId, qtyH: 200 }], terms: 'FULL', method: 'CASH' }, undefined, '2026-11-28');
   const rc = (await a.get('restocks', rid)).receipts[0];
@@ -70,12 +72,12 @@ test('receive with expenses, sell, then edit the fully received delivery through
 
 test('D-092: correct the received date of a fully received delivery through the rules', async () => {
   const a = adapterAs(OWNER);
-  const sackId = await createItem(a, actor, validateItemForm({ sku: 'DINORADO-50KG-SACK', name: 'Dinorado 50kg Sack', unit: 'SACK', sackWeightKg: '50', priceC: '2800', costC: '2500', minStock: '', openingQty: '', openingDate: D }).data);
+  const sackId = await createItem(a, actor, validateItemForm({ openingBatchCode: 'OB-' + ('DINORADO-50KG-SACK'), sku: 'DINORADO-50KG-SACK', name: 'Dinorado 50kg Sack', unit: 'SACK', sackWeightKg: '50', priceC: '2800', costC: '2500', minStock: '', openingQty: '', openingDate: D }).data);
   const supId = await createSupplier(a, actor, validateSupplierForm({ name: 'Golden Grains' }).data);
   const items = { [sackId]: { id: sackId, ...(await a.get('items', sackId)) } };
   const rid = await createRestock(a, actor, validateRestockForm({ supplierId: supId, orderDate: '2026-11-20', lines: [{ itemId: sackId, qty: '10', unitCost: '2500' }] }, items).data);
   // receiving an older delivery: dated before the order, which moves the order date back
-  const { batchId } = await assertSucceeds(receiveRestock(a, actor, rid, { date: '2026-11-15', lines: [{ itemId: sackId, qtyH: 1000, unitCostC: 250000, priceC: 280000, expenseC: 3000 }], expenses: [{ name: 'Trucking', amountC: 40000 }] }));
+  const { batchId } = await assertSucceeds(receiveRestock(a, actor, rid, { batchCode: nextBatchCode(), date: '2026-11-15', lines: [{ itemId: sackId, qtyH: 1000, unitCostC: 250000, priceC: 280000, expenseC: 3000 }], expenses: [{ name: 'Trucking', amountC: 40000 }] }));
   assert.equal((await a.get('restocks', rid)).orderDate, '2026-11-15');
   const rc = (await a.get('restocks', rid)).receipts[0];
   await assertSucceeds(editReceipt(a, actor, rid, batchId, { date: '2026-11-01', lines: [{ itemId: sackId, unitCostC: 250000, priceC: 280000, expenseC: 3000 }], expenses: rc.expenses }));

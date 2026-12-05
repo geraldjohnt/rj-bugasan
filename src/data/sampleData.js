@@ -6,7 +6,7 @@
 import { UNITS } from '../domain/quantity.js';
 import { listPriceFor } from '../domain/inventory.js';
 import { today, addDays } from '../domain/dates.js';
-import { createItem, adjustStock, openSack } from './inventoryService.js';
+import { createItem, adjustStock, openSack, batchCodesInUse } from './inventoryService.js';
 import { validateCustomerForm, validateContactForm } from '../domain/customers.js';
 import { createCustomer, saveContact, ensureWalkIn, setLocation, savePhoto, updateCustomer } from './customerService.js';
 import { SAMPLE_STORE_PHOTO } from './samplePhotos.js';
@@ -41,6 +41,8 @@ export async function loadSampleData(adapter, actor, asOf = today()) {
   // D-094: SKUs are typed by hand and unique; a sample SKU already used by one of the owner's items gets a suffix.
   const usedSkus = new Set(existing.filter((i) => i.sku).map((i) => String(i.sku).toUpperCase()));
   const freeSku = (sku) => { let v = sku, n = 1; while (usedSkus.has(v)) v = `${sku}-S${n++}`; usedSkus.add(v); return v; };
+  // D-096: batch codes are typed and unique; sample codes already used get a suffix.
+  const freeCode = codeFinder(await batchCodesInUse(adapter));
   const ids = {};
   let created = 0, skipped = 0;
   const start = addDays(asOf, -90);
@@ -52,7 +54,7 @@ export async function loadSampleData(adapter, actor, asOf = today()) {
       name: s.name, nameLower: key, variety: s.variety, category: s.category, unit: s.unit,
       sackWeightKg: s.sackWeightKg || null, linkedSackItemId: s.linkTo ? ids[s.linkTo] : null,
       sku: freeSku(s.sku), description: '', priceC: P(s.price), installmentPriceC: s.payday ? P(s.payday) : null, costC: P(s.cost), minStockH: s.min * 100,
-      openingQtyH: Math.round(s.opening * 100), openingDate: start,
+      openingQtyH: Math.round(s.opening * 100), openingDate: start, openingBatchCode: s.opening > 0 ? freeCode(`OPEN-${s.sku}`) : '',
     });
     created++;
   }
@@ -181,6 +183,9 @@ const SUPPLIERS = [
   { name: 'Bayanihan Farmers Coop', contactPerson: 'Tatay Ben', contactNumber: '0920 555 9003', notes: 'Cash on delivery only.' },
 ];
 
+/** D-096: returns code → the code, or the code with -S1, -S2 … when already used (and marks it used). */
+const codeFinder = (used) => (code) => { let v = code, n = 1; while (used.has(v)) v = `${code}-S${n++}`; used.add(v); return v; };
+
 async function loadPurchasing(adapter, actor, asOf, itemIds) {
   const existing = await adapter.query('suppliers', {});
   const byName = new Map(existing.map((x) => [x.nameLower, x.id]));
@@ -204,30 +209,33 @@ async function loadPurchasing(adapter, actor, asOf, itemIds) {
     if (Object.keys(errors).length) throw new Error('Invalid sample restock: ' + JSON.stringify(errors));
     return createRestock(adapter, actor, data);
   };
-  const receive = (id, date, lines, expenses = []) => receiveRestock(adapter, actor, id, {
-    date, expenses: expenses.map(([name, amount]) => ({ name, amountC: P(amount) })), lines: lines.map(([name, qty, cost, updateCost = true, price = null, expense = 0, credit = null]) => ({ itemId: itemIds[name], qtyH: Math.round(qty * 100), unitCostC: P(cost), priceC: price === null ? null : P(price), updateCost, expenseC: P(expense), creditC: credit === null ? null : P(credit) })),
+  const freeCode = codeFinder(await batchCodesInUse(adapter));
+  const receive = (id, date, lines, expenses = [], code) => receiveRestock(adapter, actor, id, {
+    date, batchCode: freeCode(code), expenses: expenses.map(([name, amount]) => ({ name, amountC: P(amount) })), lines: lines.map(([name, qty, cost, updateCost = true, price = null, expense = 0, credit = null]) => ({ itemId: itemIds[name], qtyH: Math.round(qty * 100), unitCostC: P(cost), priceC: price === null ? null : P(price), updateCost, expenseC: P(expense), creditC: credit === null ? null : P(credit) })),
   });
   let restocks = 0;
 
   // 1. Fully received two months ago at the usual cost.
   const r1 = await order('Golden Grains Trading', addDays(asOf, -60), addDays(asOf, -57), [['Dinorado 50kg Sack', 10, 2900], ['Sinandomeng 50kg Sack', 8, 2300]]);
   // Phase 14 (D-060 … D-062): with its trucking and unloading costs, saved as linked "Restock" expenses.
-  await receive(r1, addDays(asOf, -57), [['Dinorado 50kg Sack', 10, 2900], ['Sinandomeng 50kg Sack', 8, 2300]], [['Trucking', 1200], ['Labor', 360]]);
+  await receive(r1, addDays(asOf, -57), [['Dinorado 50kg Sack', 10, 2900], ['Sinandomeng 50kg Sack', 8, 2300]], [['Trucking', 1200], ['Labor', 360]], 'GGT-DR-1041');
   restocks++;
   // 2. Received at a higher cost (item cost updated) — NFA had no stock until now.
   const r2 = await order('Nueva Ecija Rice Mill', addDays(asOf, -30), addDays(asOf, -26), [['NFA Well-milled 50kg Sack', 6, 1900], ['Jasmine 25kg Sack', 4, 1450]]);
-  const rc2 = await receive(r2, addDays(asOf, -26), [['NFA Well-milled 50kg Sack', 6, 1950], ['Jasmine 25kg Sack', 4, 1500]], [['Trucking', 800], ['Fuel', 300]]);
+  const rc2 = await receive(r2, addDays(asOf, -26), [['NFA Well-milled 50kg Sack', 6, 1950], ['Jasmine 25kg Sack', 4, 1500]], [['Trucking', 800], ['Fuel', 300]], 'NERM-2208');
   restocks++;
   // Phase 14 (D-063): the supplier lowered the Jasmine price after delivery and the trucking bill came in higher.
+  // D-096: the batch code was typed wrong (the supplier's receipt says NERM-2208A), so it is corrected too.
   const d2 = (await adapter.get('restocks', r2)).receipts.find((x) => x.batchId === rc2.batchId);
   await editReceipt(adapter, actor, r2, rc2.batchId, {
+    batchCode: freeCode(`${rc2.batchId}A`),
     lines: d2.lines.map((l) => ({ itemId: l.itemId, unitCostC: l.itemName === 'Jasmine 25kg Sack' ? P(1480) : l.unitCostC, priceC: l.priceC })),
     expenses: d2.expenses.map((e) => (e.name === 'Trucking' ? { ...e, amountC: P(850) } : e)),
   });
   // 3. Partly received; the rest is expected in a few days.
   const r3 = await order('Golden Grains Trading', addDays(asOf, -6), addDays(asOf, 3), [['Dinorado 50kg Sack', 12, 2900], ['Malagkit per KG', 25, 65]], 'Rest of the Dinorado follows.');
   // Phase 15 (D-065, D-066): unloading the Dinorado cost ₱250 (its own expense); Malagkit's credit price goes up to ₱88.
-  await receive(r3, addDays(asOf, -4), [['Dinorado 50kg Sack', 5, 2900, true, null, 250], ['Malagkit per KG', 25, 65, true, null, 0, 88]]);
+  await receive(r3, addDays(asOf, -4), [['Dinorado 50kg Sack', 5, 2900, true, null, 250], ['Malagkit per KG', 25, 65, true, null, 0, 88]], [], 'GGT-DR-1077');
   restocks++;
   // 4. Ordered, expected next week. 5. Cancelled.
   await order('Bayanihan Farmers Coop', addDays(asOf, -1), addDays(asOf, 6), [['Brown Rice 25kg Sack', 5, 1650], ['Sinandomeng 50kg Sack', 10, 2300]]);
@@ -255,7 +263,7 @@ async function loadPurchasing(adapter, actor, asOf, itemIds) {
   // then a delivered walk-in sale that uses up the older batch and takes 1 sack of the new one (weighted price),
   // with a delivery fee as an other charge (D-054).
   const r6 = await order('Nueva Ecija Rice Mill', addDays(asOf, -2), addDays(asOf, -1), [['NFA Well-milled 50kg Sack', 6, 2000]], 'New harvest, higher price.');
-  await receive(r6, addDays(asOf, -1), [['NFA Well-milled 50kg Sack', 6, 2000, false, 2350]]);
+  await receive(r6, addDays(asOf, -1), [['NFA Well-milled 50kg Sack', 6, 2000, false, 2350]], [], 'NERM-2290');
   restocks++;
   const din = await adapter.get('items', itemIds['NFA Well-milled 50kg Sack']);
   const older = (din.batches || []).slice(0, -1).reduce((a, b) => a + b.qtyH, 0);

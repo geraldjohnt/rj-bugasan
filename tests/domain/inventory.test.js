@@ -5,7 +5,7 @@ import {
   inventorySummary, defaultKgCostC, parseSackWeight,
 } from '../../src/domain/inventory.js';
 
-const form = (o = {}) => ({ name: 'Dinorado 50kg Sack', sku: 'RJ-DIN-001', unit: 'SACK', sackWeightKg: '50', priceC: '3,250', costC: '2900.50', minStock: '5', openingQty: '20', openingDate: '2026-11-25', ...o });
+const form = (o = {}) => ({ name: 'Dinorado 50kg Sack', sku: 'RJ-DIN-001', unit: 'SACK', sackWeightKg: '50', priceC: '3,250', costC: '2900.50', minStock: '5', openingQty: '20', openingBatchCode: 'OPEN-1', openingDate: '2026-11-25', ...o });
 
 test('item form: valid sack item parses money and quantities', () => {
   const { data, errors } = validateItemForm(form());

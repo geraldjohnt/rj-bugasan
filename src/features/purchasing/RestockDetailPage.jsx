@@ -22,6 +22,8 @@ import { unitLabel } from '../../domain/inventory.js';
 import { lineCost } from '../../domain/saleTotals.js';
 import { remainingH, isOpenRestock, receivedValueC, costDiffers, planReceipt, parseExpenseLines, expenseBreakdown, receiptExpensesC, restockExpensesC, restockItemExpensesC } from '../../domain/purchasing.js';
 import { RestockStatusBadge, ExpenseLinesEditor, expenseRowsFrom } from './PurchasingParts.jsx';
+import { useBatchCodes, liveBatchCodeError } from '../inventory/useBatchCodes.js';
+import { batchCodeError, normalizeBatchCode, baseBatchCode } from '../../domain/batches.js';
 
 /** D-061: "Cost incl. expenses ₱2,540 / sack · Profit ₱260 / sack" under a line (shown only, not stored). */
 function LandedCost({ b, unit, hasExpenses: shared }) {
@@ -54,12 +56,15 @@ function ReceiveDialog({ open, onClose, adapter, restock, itemsById }) {
   const open_ = restock.lines.filter((l) => remainingH(l) > 0);
   const init = () => Object.fromEntries(open_.map((l) => [l.itemId, { qty: qtyToPlain(remainingH(l)), cost: centavosToPlain(l.unitCostC), price: itemsById[l.itemId] ? centavosToPlain(itemsById[l.itemId].priceC) : '', expense: '', credit: creditText(itemsById[l.itemId]), update: true }]));
   const [date, setDate] = React.useState(today());
+  const [code, setCode] = React.useState('');
   const [vals, setVals] = React.useState(init);
   const [expRows, setExpRows] = React.useState([]);
   const [expErrs, setExpErrs] = React.useState({});
   const [err, setErr] = React.useState(null);
   const [busy, setBusy] = React.useState(false);
-  React.useEffect(() => { if (open) { setVals(init()); setDate(today()); setErr(null); setExpRows([]); setExpErrs({}); } }, [open]);
+  const usedCodes = useBatchCodes(adapter, open);
+  React.useEffect(() => { if (open) { setVals(init()); setDate(today()); setCode(''); setErr(null); setExpRows([]); setExpErrs({}); } }, [open]);
+  const codeErr = liveBatchCodeError(code, usedCodes);
   const set = (id, patch) => { setVals((v) => ({ ...v, [id]: { ...v[id], ...patch } })); setErr(null); };
 
   const parsed = open_.map((l) => {
@@ -80,11 +85,13 @@ function ReceiveDialog({ open, onClose, adapter, restock, itemsById }) {
 
   async function submit(e) {
     e.preventDefault();
+    const cErr = batchCodeError(code, { used: usedCodes });
+    if (cErr) { setErr(`Batch code: ${cErr}`); return; }
     const bad = parsed.find((p) => p.qErr || (p.qtyH > 0 && (p.cErr || p.pErr || p.eErr || p.crErr)));
     if (bad) { setErr(`${bad.l.itemName}: ${bad.qErr || bad.cErr || bad.pErr || bad.eErr || bad.crErr}`); return; }
     setExpErrs(exp.errors);
     if (Object.keys(exp.errors).length) { setErr('Check the expenses.'); return; }
-    const input = { date, today: today(), expenses: exp.lines, lines: parsed.map((p) => ({ itemId: p.l.itemId, qtyH: p.qtyH || 0, unitCostC: p.costC ?? 0, priceC: p.priceC ?? null, expenseC: p.qtyH > 0 ? (p.expenseC || 0) : 0, creditC: p.qtyH > 0 ? p.creditC : null, updateCost: !!p.v.update })) };
+    const input = { date, batchCode: normalizeBatchCode(code), today: today(), expenses: exp.lines, lines: parsed.map((p) => ({ itemId: p.l.itemId, qtyH: p.qtyH || 0, unitCostC: p.costC ?? 0, priceC: p.priceC ?? null, expenseC: p.qtyH > 0 ? (p.expenseC || 0) : 0, creditC: p.qtyH > 0 ? p.creditC : null, updateCost: !!p.v.update })) };
     try { planReceipt(restock, input); } catch (x) { setErr(x.message); return; }
     setBusy(true); setErr(null);
     try {
@@ -99,9 +106,11 @@ function ReceiveDialog({ open, onClose, adapter, restock, itemsById }) {
       footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" type="submit" form="receive-form" icon="receive" loading={busy} disabled={!online}>Receive and add to stock</Button></>}>
       <form id="receive-form" onSubmit={submit} noValidate className="form-stack">
         {err && <Banner tone="danger">{err}</Banner>}
-        <p className="muted">Enter what actually arrived, its cost, its own expense (total for the line, e.g. unloading), its cash price and its credit price. Leave 0 for items that did not come yet. This delivery becomes one batch (number given on saving); older batches are sold first. Other expenses of the whole delivery go below, are split by value and are recorded on the Expenses page; an item's own expense only counts in its cost per unit here.</p>
+        <p className="muted">Enter what actually arrived, its cost, its own expense (total for the line, e.g. unloading), its cash price and its credit price. Leave 0 for items that did not come yet. This delivery becomes one batch with the batch code you type; older batches are sold first. Other expenses of the whole delivery go below, are split by value and are recorded on the Expenses page; an item's own expense only counts in its cost per unit here.</p>
         <TextField label="Date received" type="date" required value={date} max={today()} onChange={(e) => { setDate(e.target.value); setErr(null); }} className="receive-date"
           help={date && date < restock.orderDate ? `Before the order date (${formatDate(restock.orderDate)}); the order date will move back to this date.` : 'Change it when entering an older delivery.'} />
+        <TextField label="Batch code" required value={code} onChange={(e) => { setCode(e.target.value.toUpperCase()); setErr(null); }} className="batch-code-field" maxLength={30} autoComplete="off"
+          error={codeErr} help={codeErr ? null : 'Shared by every item in this delivery. Must not be used by another batch.'} />
         <div className="list-rows">
           {parsed.map((p, i) => {
             const differs = p.item && p.costC !== null && costDiffers(p.item, p.costC);
@@ -147,6 +156,10 @@ function EditReceiptDialog({ open, onClose, adapter, restock, receipt, itemsById
   const init = () => Object.fromEntries(receipt.lines.map((l) => [l.itemId, { cost: centavosToPlain(l.unitCostC), price: Number.isInteger(l.priceC) ? centavosToPlain(l.priceC) : '', expense: l.expenseC ? centavosToPlain(l.expenseC) : '', credit: creditText(itemsById[l.itemId]) }]));
   const [vals, setVals] = React.useState(init);
   const [date, setDate] = React.useState(receipt.date);
+  const [code, setCode] = React.useState(() => baseBatchCode(receipt.batchId));
+  const usedCodes = useBatchCodes(adapter, open);
+  const codeErr = liveBatchCodeError(code, usedCodes, baseBatchCode(receipt.batchId));
+  const codeChanged = normalizeBatchCode(code) !== baseBatchCode(receipt.batchId);
   const [expRows, setExpRows] = React.useState(() => expenseRowsFrom(receipt.expenses));
   const [expErrs, setExpErrs] = React.useState({});
   const [err, setErr] = React.useState(null);
@@ -173,15 +186,17 @@ function EditReceiptDialog({ open, onClose, adapter, restock, receipt, itemsById
     const bad = parsed.find((p) => p.cErr || p.pErr || p.eErr || p.crErr);
     if (bad) { setErr(`${bad.l.itemName}: ${bad.cErr || bad.pErr || bad.eErr || bad.crErr}`); return; }
     if (!date) { setErr('Enter the date received.'); return; }
+    const cErr = batchCodeError(code, { used: usedCodes, self: baseBatchCode(receipt.batchId) });
+    if (cErr) { setErr(`Batch code: ${cErr}`); return; }
     setExpErrs(exp.errors);
     if (Object.keys(exp.errors).length) { setErr('Check the expenses.'); return; }
     setBusy(true); setErr(null);
     try {
       const r = await editReceipt(adapter, actorOf(auth.user), restock.id, receipt.batchId, {
-        date, today: today(),
+        date, today: today(), batchCode: normalizeBatchCode(code),
         lines: parsed.map((p) => ({ itemId: p.l.itemId, unitCostC: p.costC, priceC: p.priceC, expenseC: p.expenseC || 0, creditC: p.creditC })), expenses: exp.lines,
       });
-      toast({ message: !r.changed ? 'Nothing changed.' : `Delivery ${receipt.batchId} updated.` + (r.salesUpdated ? ` Cost updated on ${r.salesUpdated} sale${r.salesUpdated === 1 ? '' : 's'}.` : '') });
+      toast({ message: !r.changed ? 'Nothing changed.' : `Delivery ${r.batchId || receipt.batchId} updated.` + (r.renamed ? ` Batch code changed from ${receipt.batchId}.` : '') + (r.salesUpdated ? ` Cost updated on ${r.salesUpdated} sale${r.salesUpdated === 1 ? '' : 's'}.` : '') });
       onClose();
     } catch (x) { setErr(errorMessage(x)); }
     setBusy(false);
@@ -193,6 +208,8 @@ function EditReceiptDialog({ open, onClose, adapter, restock, receipt, itemsById
         {err && <Banner tone="danger">{err}</Banner>}
         <TextField label="Date received" type="date" required value={date} max={today()} onChange={(e) => { setDate(e.target.value); setErr(null); }} className="receive-date"
           help={date && date !== receipt.date ? `Was ${formatDate(receipt.date)}.` + (date < restock.orderDate ? ` The order date (${formatDate(restock.orderDate)}) will move back to this date.` : '') + ' The batch and its other expenses move to this date.' : null} />
+        <TextField label="Batch code" required value={code} onChange={(e) => { setCode(e.target.value.toUpperCase()); setErr(null); }} className="batch-code-field" maxLength={30} autoComplete="off"
+          error={codeErr} help={codeErr ? null : codeChanged ? `Was ${baseBatchCode(receipt.batchId)}. The new code replaces it on the items' batches, this delivery, its expenses and sales made from it (stock movement history keeps the old code).` : null} />
         <p className="muted">Quantities cannot change here (use a stock adjustment). A new cost also changes the profit of sales already made from this batch; a new price applies to the stock still in this batch.</p>
         <div className="list-rows">
           {parsed.map((p, i) => (

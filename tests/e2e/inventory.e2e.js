@@ -69,6 +69,7 @@ await step('Add sack item with opening stock → item page shows stock and histo
   await field('Cost per').fill('2200');
   await field('Low-stock level').fill('2');
   await field('Opening stock').fill('3');
+  await field('Opening stock batch code').fill('t-open-1');   // D-096: typed batch code
   await shot('10-item-form');
   await page.click('.dialog-footer button:has-text("Add item")');
   await page.waitForSelector('h1:has-text("Test Dinorado 50kg Sack")');

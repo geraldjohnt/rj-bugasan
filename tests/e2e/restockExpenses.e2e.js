@@ -111,6 +111,7 @@ await step('Receive: expenses ₱6,000 on 150 sacks show ₱40 per sack, cost in
   expect(txt.includes('₱40.00') && txt.includes('₱2,540.00') && txt.includes('₱260.00'), 'landed: ' + txt);
   expect((await page.locator('.dialog .summary-box').innerText()).includes('₱381,000.00'), 'total incl. expenses');
   await shot('02-receive-with-expenses');
+  await field('Batch code').fill('e2e-RE-1');   // D-096: typed batch code
   await page.click('.dialog-footer button:has-text("Receive and add to stock")');
   await toast('Expenses of ₱6,000.00 recorded');
   expect(await stat('Expenses') === '₱6,000.00', 'expenses stat: ' + await stat('Expenses'));

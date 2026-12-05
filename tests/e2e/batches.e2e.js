@@ -96,7 +96,7 @@ await step('Sign in and load sample data; suppliers have codes', async () => {
 await step('Sample: NFA has its newer batch; the sample sale spans two batches and carries a delivery fee', async () => {
   await openItem('NFA Well-milled 50kg Sack');
   const rows = await batchRows();
-  expect(rows.length === 1 && rows[0].id.startsWith('RJ-RS-SUP002-') && rows[0].price === 2350, 'NFA batches ' + JSON.stringify(rows));
+  expect(rows.length === 1 && rows[0].id === 'NERM-2290' && rows[0].price === 2350, 'NFA batches ' + JSON.stringify(rows));
   // Find the sample sale with the delivery fee (sale numbers RJ-YYYY-00001 …).
   let found = null;
   for (let n = 1; n <= 12 && !found; n++) {
@@ -127,9 +127,15 @@ await step('Receive a restock at a new cost and cash price: one batch id for the
   const box = page.locator('.dialog label.checkbox:has-text("default cost and price") input');
   if (await box.isChecked()) await box.uncheck();
   await shot('71-receive-price');
+  // D-096: the batch code is typed; one already used (the sample's corrected NERM-2208A, any case) is refused.
+  await field('Batch code').fill('nerm-2208a');
+  await page.waitForSelector('.dialog .field-error:has-text("already used")');
   await page.click('.dialog-footer button:has-text("Receive and add to stock")');
-  const t = await (await toast('as batch RJ-RS-SUP001-')).innerText();
-  newBatch = /RJ-RS-SUP001-\d{4}/.exec(t)[0];
+  await page.waitForSelector('.dialog .banner:has-text("Batch code: This batch code is already used.")');
+  await field('Batch code').fill('e2e-bt-1');
+  await page.click('.dialog-footer button:has-text("Receive and add to stock")');
+  await toast('as batch E2E-BT-1');
+  newBatch = 'E2E-BT-1';
   await page.waitForSelector(`td:text-is("${newBatch}")`);
 });
 
@@ -191,6 +197,7 @@ await step('Cancel puts the stock back into the same batches', async () => {
   expect(JSON.stringify(back.map((r) => [r.id, r.qty])) === JSON.stringify([...rows0.map((r) => [r.id, r.qty]), [newBatch, 2]]), 'batches after cancel ' + JSON.stringify(back));
 });
 
+let pickedSale = null;
 await step('Owner picks a batch on a line: its price is used', async () => {
   await page.goto(url + '#/sales/new');
   await pick(lineItem(1), 'Dinorado 50kg Sack');
@@ -199,6 +206,7 @@ await step('Owner picks a batch on a line: its price is used', async () => {
   await page.waitForFunction(() => document.querySelector('.sale-line-price input').value === '3500.00');
   await page.click('button:has-text("Save sale")');
   await page.waitForSelector('h1:has-text("RJ-2026-")');
+  pickedSale = (await page.locator('h1').innerText()).match(/RJ-\d{4}-\d{5}/)[0];
   expect(await page.isVisible('.cell-sub:text-is("Picked by hand")'), 'picked flag missing');
 });
 
@@ -216,6 +224,22 @@ await step('Edit a batch price; editing the item price can update batches in sto
   await toast('Changes saved.');
   const rows = await batchRows();
   expect(rows.every((r) => r.price === 3600), 'batches not repriced ' + JSON.stringify(rows));
+});
+
+await step('D-096: rename a batch code on the item page — duplicates refused; the delivery and sales follow', async () => {
+  await openItem('Dinorado 50kg Sack');
+  await page.locator(`.panel:has(.panel-title:text-is("Batches")) tbody tr:has(td:has-text("${newBatch}"))`).locator('button:has-text("Edit")').click();
+  await field('Batch code').fill('ggt-dr-1041');
+  await page.waitForSelector('.dialog .field-error:has-text("already used")');
+  await field('Batch code').fill('e2e-bt-1-r');
+  await page.waitForSelector('.dialog .field-help:has-text("replaces it everywhere")');
+  await shot('75-batch-rename');
+  await page.click('.dialog-footer button:has-text("Save")');
+  await toast('Code changed from E2E-BT-1');
+  expect((await batchRows()).some((r) => r.id === 'E2E-BT-1-R') && !(await batchRows()).some((r) => r.id === newBatch), 'batch not renamed');
+  await page.goto(url + '#/sales/' + pickedSale);
+  await page.waitForSelector('.cell-line:has-text("E2E-BT-1-R")');
+  newBatch = 'E2E-BT-1-R';
 });
 
 await step('Phone width: new sale with charge and item batches do not overflow sideways', async () => {
