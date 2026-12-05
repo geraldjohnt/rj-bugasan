@@ -122,4 +122,4 @@ Planned tests: see TESTING_STRATEGY.md.
 | Release 0.16.0 on minified /dist (`npm run verify:release`): unit 193, rules 73, dist smoke, all 16 E2E suites | PASS | 2026-12-05 | |
 | D-096 typed batch codes: unit/service (code rules, reserved RJ-RS-OLD, receive requires a unique code incl. sold-out deliveries and opening codes, rename everywhere from batch and delivery, movements/cancelled sales keep old code) | PASS 197/197 | 2026-12-05 | `npm test`; new `tests/services/batchCodes.test.js` |
 | Security rules after D-096 (owner rename; member rename with Items → Edit only / Restocks → Edit only; refused with neither; expense batchId-only write) | PASS 74/74 | 2026-12-05 | `npm run test:rules` |
-| E2E all 16 suites on /build after D-096 (receive steps type a code; batches: duplicate warning + rename) | PASS | 2026-12-05 | not yet run on `/dist` (no release) |
+| E2E all 16 suites on /build after D-096 (receive steps type a code; batches: duplicate warning + rename) | PASS | 2026-12-05 | then `npm run verify:release` on `/dist` for 0.17.0: unit 197, rules 74, dist smoke, 16 E2E — PASS |

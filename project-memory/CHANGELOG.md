@@ -129,7 +129,7 @@
 - Firestore rules: `sku` only changed by Items add/edit, ≤ 30 chars (KI-048). Guide, BR-070, RQ-059 updated; sample data uses fixed SKUs.
 - **Release 0.16.0:** `npm run release` + `npm run verify:release` (unit 193, rules 73, dist smoke, 16 E2E suites) passed; PR created and merged. No APK.
 
-## 2026-12-05 (session 22) — Batch codes typed by hand (D-096, not released yet)
+## 2026-12-05 (session 22) — Batch codes typed by hand (D-096) — release 0.17.0
 - **Restocks → Receive goods:** a required **Batch code** for the delivery (shared by its items) replaces the automatic `RJ-RS-SUPnnn-NNNN` number. Codes already used anywhere (any letter case) are flagged as you type and refused on save.
 - **Items → Add item:** opening stock needs a batch code; it becomes the item's first batch.
 - **Edit a batch code:** Items → item → Batches → Edit, or Restocks → Edit delivery. The new code replaces the old one on every item's batch, the delivery, its expenses and sales made from it; stock movement history and cancelled sales keep the old code (logged as BATCH_RENAME).

@@ -214,4 +214,4 @@
 - **Asked (click options):** one code per delivery (chosen) vs per line; unique everywhere (chosen) vs per item; rename everywhere (chosen) vs block once sold; old-stock auto code kept and editable (chosen) vs always typed. Recorded as D-096.
 - **Done:** see CHANGELOG and IMPLEMENTATION_NOTES 2026-12-05 (D-096). New KI-049 (uniqueness does not read sales/movements), KI-050 (rules to publish).
 - **Tests changed (intended):** service/rules tests type codes (`B-0001` …, opening `OB-<SKU>`); batches service test expects typed codes instead of `RJ-RS-SUP…`; E2E receive steps type a code; batches/reports E2E expect the typed sample codes. New: `tests/services/batchCodes.test.js` (4), member rename rules test, owner rename in batches rules test, batches E2E duplicate + rename step.
-- **Not released:** no version bump, no `/dist` rebuild, no PR (not asked).
+- Owner asked for PR + merge → merged main, version 0.17.0, `npm run release`, `npm run verify:release` passed (unit 197, rules 74, dist smoke, 16 E2E on `/dist`). PR created and merged. No APK.
