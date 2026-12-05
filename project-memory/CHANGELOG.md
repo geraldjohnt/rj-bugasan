@@ -127,4 +127,4 @@
 - **Reports → Sales:** one row per stock batch for the period — batch, batch date, item + SKU, supplier/source, quantity, number of sales, revenue, cost, gross profit, margin (D-095). Print and CSV follow; CSV also has Unit and SKU columns. Search also finds batch ids and suppliers.
 - Report columns can be `csvOnly` (left off screen and print).
 - Firestore rules: `sku` only changed by Items add/edit, ≤ 30 chars (KI-048). Guide, BR-070, RQ-059 updated; sample data uses fixed SKUs.
-- Not released yet (no PR asked).
+- **Release 0.16.0:** `npm run release` + `npm run verify:release` (unit 193, rules 73, dist smoke, 16 E2E suites) passed; PR created and merged. No APK.

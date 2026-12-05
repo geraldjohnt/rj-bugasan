@@ -118,3 +118,5 @@ Planned tests: see TESTING_STRATEGY.md.
 | D-094 manual SKU + D-095 Sales by batch: unit/service (SKU required/unique/upper-case in form and service, blank edit keeps, legacy item must type one; salesByBatch split/discount/cost/no-batch, splitByWeight, filterBatchRows) | PASS 193/193 | 2026-12-05 | `npm test` |
 | Security rules after D-094 (typed SKUs, DUPLICATE_SKU/SKU_REQUIRED, sku ≤ 30, view-only member cannot change sku) | PASS 73/73 | 2026-12-05 | `npm run test:rules` |
 | E2E on /build after D-094/D-095: inventory, phase15, reports, phase19, restockExpenses (updated) | PASS | 2026-12-05 | full 16-suite run: see next row |
+| E2E all 16 suites on /build after D-094/D-095 | PASS | 2026-12-05 | phase20 re-run after rebuilding /build for the version bump |
+| Release 0.16.0 on minified /dist (`npm run verify:release`): unit 193, rules 73, dist smoke, all 16 E2E suites | PASS | 2026-12-05 | |
