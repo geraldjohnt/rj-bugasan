@@ -125,3 +125,4 @@ Planned tests: see TESTING_STRATEGY.md.
 | E2E all 16 suites on /build after D-096 (receive steps type a code; batches: duplicate warning + rename) | PASS | 2026-12-05 | then `npm run verify:release` on `/dist` for 0.17.0: unit 197, rules 74, dist smoke, 16 E2E — PASS |
 | D-097 batch cost incl. expenses: unit/service (receive writes landed cost; expense-only edit re-costs batch and sales; one-time back-fill; P&L leaves restock expenses out) | PASS 199/199 | 2026-12-07 | `npm test` |
 | E2E all 16 suites on /build after D-097 (restockExpenses step now checks batch cost ₱2,540) | PASS | 2026-12-07 | rules tests not run (no rules change) |
+| Release 0.18.0 `npm run verify:release` on minified /dist (unit 199, rules 74 after updating one expected sale cost to D-097, dist smoke, 16 E2E) | PASS | 2026-12-07 | |

@@ -53,7 +53,7 @@ test('receive with expenses, sell, then edit the fully received delivery through
     expenses: [{ name: 'Trucking', amountC: 450000, expenseId: rc.expenses[0].expenseId }, { name: 'Fuel', amountC: 50000 }],
   }));
   assert.equal(r.salesUpdated, 1);
-  assert.equal((await a.get('sales', sale.saleId)).costC, 510000);
+  assert.equal((await a.get('sales', sale.saleId)).costC, 516666); // D-097: (₱2,550 + ₱5,000 ÷ 150) × 2
 
   const db = dbAs(OWNER);
   const truckingId = rc.expenses[0].expenseId;

@@ -222,3 +222,4 @@
 - **Done:** see CHANGELOG and IMPLEMENTATION_NOTES 2026-12-07. New KI-051.
 - **Tests changed (intended):** restockExpenses/phase15 service tests now expect landed batch and sale costs and P&L without restock expenses; restockExpenses E2E step "Batch cost stays ₱2,500" → "Batch cost is the cost incl. expenses ₱2,540". New: 2 service tests (expense-only edit; one-time back-fill).
 - **Verified:** `npm test` 199/199; `/build` dist smoke; all 16 E2E suites on `/build` PASS. Rules tests not run (no rules change). Not released (no PR asked).
+- Owner asked for PR + merge → merged main, version 0.18.0, `npm run release`, `npm run verify:release` passed (unit 199, rules 74 — `restockExpenses.rules` sale cost now expects the cost incl. expenses 516666 — dist smoke, 16 E2E on `/dist`). PR created and merged. No APK.
