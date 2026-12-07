@@ -84,7 +84,7 @@ export function ExpensesPage({ adapter }) {
   ];
   return (
     <div className="page stack">
-      <PageHeader title="Expenses" description="Store costs such as rent, wages and fuel. They are subtracted from gross profit to give net profit. Restock expenses are the other expenses of a delivery, added when receiving goods and changed on the restock. An item's own expense stays on the restock."
+      <PageHeader title="Expenses" description="Store costs such as rent, wages and fuel. They are subtracted from gross profit to give net profit. Restock expenses are the other expenses of a delivery, added when receiving goods and changed on the restock; they are part of the batch cost, so net profit does not subtract them again. An item's own expense stays on the restock."
         actions={perm.can('expenses', 'add') && <Button variant="primary" icon="plus" onClick={() => setAdding(true)} disabled={!online}>Add expense</Button>} />
       {error && <Banner tone="danger">{errorMessage(error)}</Banner>}
       <div className="stat-strip">

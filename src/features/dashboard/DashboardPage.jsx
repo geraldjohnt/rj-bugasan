@@ -13,7 +13,7 @@ import { formatQty } from '../../domain/quantity.js';
 import { formatDate, today, addDays, parseDate } from '../../domain/dates.js';
 import { groupCollections } from '../../domain/collections.js';
 import { stockStatus, inventorySummary } from '../../domain/inventory.js';
-import { salesSummary, cashCollected, expensesSummary, dailySeries, monthBounds, receivablesAging, formatPct } from '../../domain/reports.js';
+import { salesSummary, cashCollected, netProfitExpenses, dailySeries, monthBounds, receivablesAging, formatPct } from '../../domain/reports.js';
 import { attentionItems } from '../../domain/notifications.js';
 import { usePerm } from '../../auth/AuthContext.jsx';
 
@@ -110,7 +110,7 @@ export function DashboardPage({ adapter }) {
   const monthS = salesSummary(sales.rows, month.from, month.to);
   const monthCash = cashCollected(payments.rows, month.from, month.to);
   const todayCash = cashCollected(payments.rows, now, now);
-  const monthExp = expensesSummary(expenses.rows, month.from, month.to);
+  const monthExp = netProfitExpenses(expenses.rows, month.from, month.to); // D-097: restock expenses are in the cost
   const groups = groupCollections(rows.rows, now);
   const aging = receivablesAging(rows.rows, now);
   const active = items.rows.filter((i) => i.status === 'ACTIVE');

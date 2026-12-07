@@ -59,8 +59,8 @@ test('D-065/D-093 receiving: line expense stays on the receipt (not the Expenses
   assert.equal(receiptExpensesC(rc), 750000);
   assert.equal(restockExpensesC(rs), 600000);
   assert.equal(restockItemExpensesC(rs), 150000);
-  // batch cost stays the unit cost (display only)
-  assert.equal((await db.get('items', sackId)).batches[0].unitCostC, 250000);
+  // D-097: batch cost = cost incl. expenses: ₱2,500 + (₱1,500 own + ₱5,844.16 share) ÷ 150 = ₱2,548.96
+  assert.equal((await db.get('items', sackId)).batches[0].unitCostC, 254896);
   // credit price: changed on the sack item, untouched on the other
   assert.equal((await db.get('items', sackId)).installmentPriceC, 310000);
   assert.equal((await db.get('items', otherId)).installmentPriceC, null);

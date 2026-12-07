@@ -260,6 +260,21 @@ export function expenseBreakdown(lines, totalC) {
   });
 }
 
+/**
+ * D-097 (supersedes the "batch cost stays the unit cost" part of D-061/D-065/D-093): the batch cost of each receipt line
+ * is its cost incl. expenses = unit cost (supplier price) + (own expense + by-value share of the delivery's other
+ * expenses) ÷ qty, rounded to the centavo. lines: [{ qtyH, unitCostC, expenseC? }]. Returns the lines with landedC set.
+ */
+export function withLandedCosts(lines, sharedTotalC) {
+  const b = expenseBreakdown(lines.map((l) => ({ qtyH: l.qtyH, unitCostC: l.unitCostC, priceC: null, expenseC: l.expenseC || 0 })), sharedTotalC || 0);
+  return lines.map((l, i) => ({ ...l, landedC: b[i].landedC === null ? l.unitCostC : b[i].landedC }));
+}
+/** D-097: the cost a receipt line put on its batch — landedC, or the unit cost for deliveries received before D-097. */
+export const receiptLineCostC = (l) => (Number.isInteger(l.landedC) ? l.landedC : l.unitCostC);
+/** D-097: a delivery received before D-097 whose batch cost has not been recalculated yet. */
+export const receiptNeedsLanded = (receipt) => !!receipt && !!receipt.batchId && (receipt.lines || []).some((l) => !Number.isInteger(l.landedC));
+export const restockNeedsLanded = (restock) => !!restock && restock.status !== RESTOCK_STATUS.CANCELLED && (restock.receipts || []).some(receiptNeedsLanded);
+
 /** Shared expense lines of a delivery (D-060). */
 export const receiptSharedExpensesC = (receipt) => ((receipt && receipt.expenses) || []).reduce((s, e) => s + e.amountC, 0);
 /** The items' own expenses of a delivery (D-065). */
@@ -285,7 +300,9 @@ export function expenseNameSuggestions(expenses) {
 
 /**
  * D-063: plan an edit of a received delivery. input: { lines: [{ itemId, unitCostC, priceC, expenseC? }], expenses: [{ name, amountC, expenseId? }] }.
- * Quantities never change. Returns { index, receipt, changes: [{ itemId, itemName, costFrom, costTo, priceFrom, priceTo }],
+ * Quantities never change. Returns { index, receipt, changes: [{ itemId, itemName, costFrom, costTo, priceFrom, priceTo }] (typed
+ * unit cost / price), costChanges (D-097): [{ itemId, itemName, unit, costFrom, costTo }] — batch cost (cost incl. expenses) changes,
+ * landedMissing (D-097): the delivery was received before D-097 (its lines get landedC now),
  * expenseOps: { create: [line], update: [{ expenseId, from, to }], void: [line] },
  * itemExpenseChanges (D-065, D-093): [{ itemId, itemName, from, to }] — the lines' own expenses, kept on the receipt only. }.
  * When a line's expenseC is undefined its own expense is left as it is.
@@ -330,6 +347,14 @@ export function planReceiptEdit(restock, batchId, input) {
     return { ...next, unitCostC: n.unitCostC, priceC: n.priceC };
   });
   const next = checkExpenseLines(input.expenses || []);
+  // D-097: recalculate every line's cost incl. expenses; a line whose batch cost changes updates its batch and sales.
+  const landedLines = withLandedCosts(lines, next.reduce((s, e) => s + e.amountC, 0));
+  const costChanges = [];
+  landedLines.forEach((l, i) => {
+    const from = receiptLineCostC(old.lines[i]);
+    if (l.landedC !== from) costChanges.push({ itemId: l.itemId, itemName: l.itemName, unit: l.unit, costFrom: from, costTo: l.landedC });
+  });
+  const landedMissing = receiptNeedsLanded(old);
   const prev = old.expenses || [];
   const prevById = new Map(prev.filter((e) => e.expenseId).map((e) => [e.expenseId, e]));
   const create = [], update = [];
@@ -341,5 +366,5 @@ export function planReceiptEdit(restock, batchId, input) {
   }
   const keep = new Set(next.filter((e) => e.expenseId).map((e) => e.expenseId));
   const voids = prev.filter((e) => !e.expenseId || !keep.has(e.expenseId));
-  return { index, receipt: { ...old, date, lines }, expenses: next, changes, expenseOps: { create, update, void: voids }, itemExpenseChanges, dateChange, orderDate };
+  return { index, receipt: { ...old, date, lines: landedLines }, expenses: next, changes, costChanges, landedMissing, expenseOps: { create, update, void: voids }, itemExpenseChanges, dateChange, orderDate };
 }
