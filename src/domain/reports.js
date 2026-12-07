@@ -167,10 +167,24 @@ export function expensesSummary(expenses, from, to) {
   return { rows, totalC: sumBy(rows, (e) => e.amountC), byCategory, voidedCount: expenses.filter((e) => e.status === 'VOIDED' && inRange(e.date, from, to)).length };
 }
 
+/**
+ * D-097: expenses linked to a restock delivery are already in the batch cost (cost of goods sold), so net profit does
+ * not subtract them again. They stay listed on the Expenses page and in the Expenses report.
+ */
+export const isInGoodsCost = (e) => !!e && !!e.restockId;
+
+/** Expenses that count in net profit (D-097: not those already in the cost of goods sold). */
+export function netProfitExpenses(expenses, from, to) {
+  const all = expensesSummary(expenses, from, to);
+  const inCost = all.rows.filter(isInGoodsCost);
+  const e = expensesSummary(expenses.filter((x) => !isInGoodsCost(x)), from, to);
+  return { ...e, inCostC: sumBy(inCost, (x) => x.amountC) };
+}
+
 export function profitAndLoss(sales, expenses, from, to) {
   const s = salesSummary(sales, from, to);
-  const e = expensesSummary(expenses, from, to);
-  return { revenueC: s.revenueC, productRevenueC: s.productRevenueC, chargesC: s.chargesC, cogsC: s.cogsC, grossProfitC: s.grossProfitC, expensesC: e.totalC, netProfitC: s.grossProfitC - e.totalC, byCategory: e.byCategory, salesCount: s.count };
+  const e = netProfitExpenses(expenses, from, to);
+  return { revenueC: s.revenueC, productRevenueC: s.productRevenueC, chargesC: s.chargesC, cogsC: s.cogsC, grossProfitC: s.grossProfitC, expensesC: e.totalC, netProfitC: s.grossProfitC - e.totalC, byCategory: e.byCategory, inCostC: e.inCostC, salesCount: s.count };
 }
 
 /* ------------------------------------------------------------------ receivables aging */

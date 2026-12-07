@@ -15,11 +15,12 @@ import { today } from '../../domain/dates.js';
 import { unitLabel } from '../../domain/inventory.js';
 import { lineCost } from '../../domain/saleTotals.js';
 import { RESTOCK_STATUS_LABELS, validateRestockForm, isOpenRestock } from '../../domain/purchasing.js';
-import { RestocksTable, SupplierFormDialog } from './PurchasingParts.jsx';
+import { RestocksTable, SupplierFormDialog, useEnsureLandedCosts } from './PurchasingParts.jsx';
 import { ItemFormDialog } from '../inventory/InventoryDialogs.jsx';
 
 export function RestocksPage({ adapter }) {
   const perm = usePerm();
+  useEnsureLandedCosts(adapter);
   const [limit, setLimit] = React.useState(300);
   const { rows, error } = useQuery(adapter, 'restocks', { orderBy: [['orderDate', 'desc']], limit }, `restocks-${limit}`);
   const [search, setSearch] = React.useState('');

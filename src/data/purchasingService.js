@@ -13,7 +13,7 @@ import { nextSeq } from '../domain/sales.js';
 import { MOVEMENT_TYPES as MT } from '../domain/inventory.js';
 import {
   RESTOCK_STATUS as RS, RESTOCK_PREFIX, RESTOCK_STATUS_LABELS, isOpenRestock, planReceipt, statusFromLines, restockTotalC, remainingH,
-  RESTOCK_EXPENSE_CATEGORY, isRestockExpense, checkExpenseLines, planReceiptEdit, checkCreditPrice,
+  RESTOCK_EXPENSE_CATEGORY, isRestockExpense, checkExpenseLines, planReceiptEdit, checkCreditPrice, withLandedCosts, restockNeedsLanded, receiptNeedsLanded,
 } from '../domain/purchasing.js';
 import { takenCostC, avgUnitCostC, batchesOf, redateBatch } from '../domain/batches.js';
 import { lineCostOf } from '../domain/reports.js';
@@ -184,10 +184,11 @@ export async function receiveRestock(adapter, actor, id, input) {
     const costChanges = {};
     const creditChanges = {};
     const receiptLines = [];
-    for (const l of plan.receiptLines) {
+    // D-097: the batch cost is the cost incl. expenses (own expense + share of the other expenses, per unit).
+    for (const l of withLandedCosts(plan.receiptLines, expenseLines.reduce((a, e) => a + e.amountC, 0))) {
       const item = items[l.itemId];
       const priceC = Number.isInteger(l.priceC) ? l.priceC : item.priceC;
-      const added = addBatch(item, { id: batchId, date: input.date, qtyH: l.qtyH, unitCostC: l.unitCostC, priceC, source: BATCH_SOURCE.RESTOCK, supplierId: r.supplierId, supplierName: r.supplierName, restockId: id });
+      const added = addBatch(item, { id: batchId, date: input.date, qtyH: l.qtyH, unitCostC: l.landedC, priceC, source: BATCH_SOURCE.RESTOCK, supplierId: r.supplierId, supplierName: r.supplierName, restockId: id });
       const patch = {};
       if (wanted.get(l.itemId).updateCost && (item.costC !== l.unitCostC || item.priceC !== priceC)) {
         patch.costC = l.unitCostC; patch.priceC = priceC;
@@ -200,8 +201,8 @@ export async function receiveRestock(adapter, actor, id, input) {
         creditChanges[item.id] = { name: item.name, from: oldCredit, to: creditC };
       }
       writeItemMovement(tx, adapter, actor, item, {
-        type: MT.RESTOCK_RECEIPT, deltaH: l.qtyH, unitCostC: l.unitCostC, refType: 'RESTOCK', refId: id, businessDate: input.date, note: `From ${r.supplierName} (batch ${added.id})`,
-        batches: added.batches, batchParts: [{ batchId: added.id, qtyH: l.qtyH, unitCostC: l.unitCostC }], itemPatch: patch,
+        type: MT.RESTOCK_RECEIPT, deltaH: l.qtyH, unitCostC: l.landedC, refType: 'RESTOCK', refId: id, businessDate: input.date, note: `From ${r.supplierName} (batch ${added.id})`,
+        batches: added.batches, batchParts: [{ batchId: added.id, qtyH: l.qtyH, unitCostC: l.landedC }], itemPatch: patch,
       });
       receiptLines.push({ ...l, priceC, batchId: added.id });
     }
@@ -253,7 +254,7 @@ export async function editReceipt(adapter, actor, id, batchId, input) {
   return renamed ? { ...r, changed: true, batchId, renamed: true, salesRenamed: renamed.salesUpdated } : r;
 }
 
-async function editReceiptFields(adapter, actor, id, batchId, input) {
+async function editReceiptFields(adapter, actor, id, batchId, input, opts = {}) {
   const newIds = (input.expenses || []).map(() => adapter.newId());
   // Firestore transactions cannot query: find candidate sales first, re-read them inside the transaction.
   const pre = await adapter.get('restocks', id);
@@ -264,9 +265,13 @@ async function editReceiptFields(adapter, actor, id, batchId, input) {
     const r = await readDoc(tx, 'restocks', id, 'This restock no longer exists.');
     if (r.status === RS.CANCELLED) throw new DomainError('RESTOCK_CLOSED', 'This order is cancelled.');
     const plan = planReceiptEdit(r, batchId, input);
-    const costChanged = new Map(plan.changes.filter((c) => c.costFrom !== c.costTo).map((c) => [c.itemId, c]));
+    // D-097: the batch cost is the cost incl. expenses, so a new unit cost or expense changes it.
+    const costChanged = new Map(plan.costChanges.map((c) => [c.itemId, c]));
+    const priceChanged = new Map(plan.changes.filter((c) => c.priceFrom !== c.priceTo).map((c) => [c.itemId, c]));
     const items = {};
-    for (const c of plan.changes) items[c.itemId] = await readDoc(tx, 'items', c.itemId, `${c.itemName} no longer exists.`);
+    for (const c of [...plan.costChanges, ...priceChanged.values()]) {
+      if (!items[c.itemId]) items[c.itemId] = await readDoc(tx, 'items', c.itemId, `${c.itemName} no longer exists.`);
+    }
     if (plan.dateChange) {
       for (const l of plan.receipt.lines) {
         if (items[l.itemId]) continue;
@@ -305,15 +310,16 @@ async function editReceiptFields(adapter, actor, id, batchId, input) {
       if (d.exists) linked[eid] = { id: eid, ...d.data };
     }
     const nothing = !plan.dateChange && !plan.changes.length && !plan.expenseOps.create.length && !plan.expenseOps.update.length && !plan.expenseOps.void.length
-      && !ie.length && !creditChanges.length;
+      && !ie.length && !creditChanges.length && !plan.costChanges.length && !plan.landedMissing;
     if (nothing) return { changed: false, salesUpdated: 0 };
 
     // ---- writes
     const itemPatches = {};
-    for (const c of plan.changes) {
-      const item = items[c.itemId];
+    for (const iid of new Set([...costChanged.keys(), ...priceChanged.keys()])) {
+      const item = items[iid];
+      const c = costChanged.get(iid), p = priceChanged.get(iid);
       if (batchesOf(item).some((b) => b.id === batchId)) {
-        itemPatches[item.id] = { batches: batchesOf(item).map((b) => (b.id === batchId ? { ...b, unitCostC: c.costTo, priceC: c.priceTo } : b)) };
+        itemPatches[item.id] = { batches: batchesOf(item).map((b) => (b.id === batchId ? { ...b, ...(c ? { unitCostC: c.costTo } : {}), ...(p ? { priceC: p.priceTo } : {}) } : b)) };
       }
     }
     if (plan.dateChange) {
@@ -368,7 +374,8 @@ async function editReceiptFields(adapter, actor, id, batchId, input) {
       if (cur && cur.status === 'ACTIVE' && !voided.has(eid) && cur.date !== plan.dateChange.to) patchExp(eid, { date: plan.dateChange.to });
     }
     for (const [eid, patch] of Object.entries(expPatch)) tx.update('expenses', eid, { ...patch, ...stamp(adapter, actor) });
-    const receipts = r.receipts.map((x, i) => (i === plan.index ? { ...plan.receipt, lines: receiptLines, expenses, edited: { at: new Date().toISOString(), by: actor.uid, byName: actor.displayName || '' } } : x));
+    const stampEdit = opts.recost ? {} : { edited: { at: new Date().toISOString(), by: actor.uid, byName: actor.displayName || '' } };
+    const receipts = r.receipts.map((x, i) => (i === plan.index ? { ...plan.receipt, lines: receiptLines, expenses, ...stampEdit } : x));
     tx.update('restocks', id, { receipts, ...(plan.orderDate !== r.orderDate ? { orderDate: plan.orderDate } : {}), ...stamp(adapter, actor) });
 
     const parts = [
@@ -380,13 +387,44 @@ async function editReceiptFields(adapter, actor, id, batchId, input) {
       ...ie.map((c) => (!c.from ? `added ${c.itemName} expense ${formatMoney(c.to)}` : !c.to ? `removed ${c.itemName} expense ${formatMoney(c.from)}` : `${c.itemName} expense ${formatMoney(c.from)} → ${formatMoney(c.to)}`)),
       ...creditChanges.map((c) => `${c.itemName} credit price ${c.from === null ? '—' : formatMoney(c.from)} → ${formatMoney(c.to)}`),
     ];
+    const costParts = plan.costChanges.map((c) => `${c.itemName} batch cost ${formatMoney(c.costFrom)} → ${formatMoney(c.costTo)}`);
+    if (opts.recost) {
+      logWrite(tx, adapter, actor, {
+        action: 'RESTOCK_RECOST', entityType: 'restock', entityId: id,
+        summary: `Batch cost of delivery ${batchId} of ${id} now includes its expenses` + (costParts.length ? `: ${costParts.join('; ')}` : ' (no change)') + (salesUpdated ? ` (cost updated on ${salesUpdated} sale${salesUpdated === 1 ? '' : 's'})` : ''),
+        changes: { batchId, costChanges: plan.costChanges, salesUpdated },
+      });
+      return { changed: true, salesUpdated };
+    }
+    parts.push(...costParts);
     logWrite(tx, adapter, actor, {
       action: 'RESTOCK_RECEIPT_EDIT', entityType: 'restock', entityId: id,
       summary: `Edited delivery ${batchId} of ${id}: ${parts.join('; ')}` + (salesUpdated ? ` (cost updated on ${salesUpdated} sale${salesUpdated === 1 ? '' : 's'})` : ''),
-      changes: { batchId, ...(plan.dateChange ? { date: plan.dateChange } : {}), ...(plan.orderDate !== r.orderDate ? { orderDate: { from: r.orderDate, to: plan.orderDate } } : {}), lines: plan.changes, expenses: { created: plan.expenseOps.create, updated: plan.expenseOps.update, voided: plan.expenseOps.void }, itemExpenses: ie, creditChanges, salesUpdated },
+      changes: { batchId, ...(plan.dateChange ? { date: plan.dateChange } : {}), ...(plan.orderDate !== r.orderDate ? { orderDate: { from: r.orderDate, to: plan.orderDate } } : {}), lines: plan.changes, costChanges: plan.costChanges, expenses: { created: plan.expenseOps.create, updated: plan.expenseOps.update, voided: plan.expenseOps.void }, itemExpenses: ie, creditChanges, salesUpdated },
     });
     return { changed: true, salesUpdated };
   });
+}
+
+/**
+ * D-097: deliveries received before D-097 kept the supplier price as the batch cost. Recalculate each one once so its
+ * batch (stock still on hand) and the ACTIVE sale lines taken from it carry the cost incl. expenses. Run when the
+ * restock list loads online (users who may edit restocks). Returns the number of deliveries updated.
+ */
+export async function ensureLandedCosts(adapter, actor) {
+  assertOnline();
+  const restocks = (await adapter.query('restocks', {})).filter(restockNeedsLanded);
+  let n = 0;
+  for (const r of restocks) {
+    for (const rc of (r.receipts || []).filter(receiptNeedsLanded)) {
+      const input = { lines: rc.lines.map((l) => ({ itemId: l.itemId, unitCostC: l.unitCostC, priceC: l.priceC })), expenses: rc.expenses || [] };
+      try {
+        const res = await editReceiptFields(adapter, actor, r.id, rc.batchId, input, { recost: true });
+        if (res.changed) n++;
+      } catch (e) { /* a delivery that cannot be recalculated (e.g. very old data) is left as it is */ }
+    }
+  }
+  return n;
 }
 
 /** D-051: give a code to every supplier made before codes existed (oldest first). Run when the supplier list loads online. */

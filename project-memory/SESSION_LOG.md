@@ -215,3 +215,11 @@
 - **Done:** see CHANGELOG and IMPLEMENTATION_NOTES 2026-12-05 (D-096). New KI-049 (uniqueness does not read sales/movements), KI-050 (rules to publish).
 - **Tests changed (intended):** service/rules tests type codes (`B-0001` …, opening `OB-<SKU>`); batches service test expects typed codes instead of `RJ-RS-SUP…`; E2E receive steps type a code; batches/reports E2E expect the typed sample codes. New: `tests/services/batchCodes.test.js` (4), member rename rules test, owner rename in batches rules test, batches E2E duplicate + rename step.
 - Owner asked for PR + merge → merged main, version 0.17.0, `npm run release`, `npm run verify:release` passed (unit 197, rules 74, dist smoke, 16 E2E on `/dist`). PR created and merged. No APK.
+
+## 2026-12-07 — Session 23: batch cost includes restock expenses
+- **Request:** "Expenses ₱45.00 / sack → cost incl. expenses ₱2,475.00 / sack … The ₱2,475 should be the one reflected to the unit cost … Currently the Unit cost … is ₱2430 and it is actually reflected in the reports and this affected the profit."
+- **Asked (click options):** other expenses → "Cost + keep listed" with the user's note: "the expenses per item should not go to the expense report. They will be listed in the purchase. The expense in restock that will go to the expense report are the one in the bottom part." Old deliveries → "Update them all". Recorded as D-097 (supersedes the batch-cost part of D-061/D-065/D-093).
+- **Done:** see CHANGELOG and IMPLEMENTATION_NOTES 2026-12-07. New KI-051.
+- **Tests changed (intended):** restockExpenses/phase15 service tests now expect landed batch and sale costs and P&L without restock expenses; restockExpenses E2E step "Batch cost stays ₱2,500" → "Batch cost is the cost incl. expenses ₱2,540". New: 2 service tests (expense-only edit; one-time back-fill).
+- **Verified:** `npm test` 199/199; `/build` dist smoke; all 16 E2E suites on `/build` PASS. Rules tests not run (no rules change). Not released (no PR asked).
+- Owner asked for PR + merge → merged main, version 0.18.0, `npm run release`, `npm run verify:release` passed (unit 199, rules 74 — `restockExpenses.rules` sale cost now expects the cost incl. expenses 516666 — dist smoke, 16 E2E on `/dist`). PR created and merged. No APK.

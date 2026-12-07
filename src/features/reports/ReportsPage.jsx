@@ -27,6 +27,7 @@ import { BATCH_SOURCE_LABELS } from '../../domain/batches.js';
 import { matchesCustomer, careOfName } from '../../domain/customers.js';
 import { usePrint, useBusiness } from '../sales/Print.jsx';
 import { usePerm } from '../../auth/AuthContext.jsx';
+import { useEnsureLandedCosts } from '../purchasing/PurchasingParts.jsx';
 
 export const REPORTS = [
   { value: 'sales', label: 'Sales' },
@@ -180,16 +181,17 @@ function buildReport(tab, data, from, to, now, search = '', ctx = {}) {
       { id: 'gross', label: 'Gross profit', v: p.grossProfitC, strong: true },
       ...ALL_EXPENSE_CATEGORIES.filter((c) => p.byCategory[c]).map((c) => ({ id: 'e-' + c, label: `Expense: ${c}`, v: -p.byCategory[c] })),
       { id: 'exp', label: 'Total expenses', v: -p.expensesC },
+      ...(p.inCostC ? [{ id: 'incost', label: `Restock expenses ${formatMoney(p.inCostC)} are already in the cost of goods sold (not subtracted again)`, v: 0, info: true }] : []),
       { id: 'net', label: 'Net profit', v: p.netProfitC, strong: true },
     ];
     return {
       stats: [['Revenue', formatMoney(p.revenueC)], ['Gross profit', formatMoney(p.grossProfitC)], ['Expenses', formatMoney(p.expensesC)], ['Net profit', formatMoney(p.netProfitC)]],
-      note: 'Profit is counted on the sale date, also for installment sales (D-010). Cash collected is a separate report.',
+      note: 'Profit is counted on the sale date, also for installment sales (D-010). Restock expenses are part of each batch\'s cost, so they are in the cost of goods sold. Cash collected is a separate report.',
       sections: [{
         title: 'Profit & loss', rows: lines, rowClassName: (r) => (r.strong ? 'is-strong' : undefined),
         columns: [
           { key: 'l', header: 'Line', render: (r) => (r.strong ? <strong>{r.label}</strong> : r.label), csv: (r) => r.label },
-          { key: 'v', header: 'Amount', align: 'right', render: (r) => (r.strong ? <strong>{formatMoney(r.v)}</strong> : formatMoney(r.v)), csv: (r) => csvMoney(r.v) },
+          { key: 'v', header: 'Amount', align: 'right', render: (r) => (r.info ? '' : r.strong ? <strong>{formatMoney(r.v)}</strong> : formatMoney(r.v)), csv: (r) => (r.info ? '' : csvMoney(r.v)) },
         ],
       }],
     };
@@ -355,6 +357,7 @@ function ReportDoc({ business, title, period, report, search }) {
 }
 
 export function ReportsPage({ adapter, tab: tabParam, query }) {
+  useEnsureLandedCosts(adapter);
   const now = today();
   const perm = usePerm();
   const shownReports = REPORTS.filter((r) => perm.seeCosts || !r.costs);

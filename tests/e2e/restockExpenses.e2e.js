@@ -118,12 +118,12 @@ await step('Receive: expenses ₱6,000 on 150 sacks show ₱40 per sack, cost in
   expect((await page.locator('.table').nth(1).innerText()).includes('Trucking ₱4,000.00'), 'delivery row lists expenses');
 });
 
-await step('Batch cost stays ₱2,500 (show only, D-061)', async () => {
+await step('Batch cost is the cost incl. expenses ₱2,540 (D-097)', async () => {
   await page.goto(url + '#/items');
   await page.click(`a:text-is("${NEW}")`);
   await page.waitForSelector(`h1:has-text("${NEW}")`);
   const body = await page.locator('main').innerText();
-  expect(body.includes('₱2,500.00') && !body.includes('₱2,540.00'), 'batch cost unchanged');
+  expect(body.includes('₱2,540.00'), 'batch cost incl. expenses');
 });
 
 await step('Edit the received delivery: new cost and expenses; Expenses page follows (update in place, removed = voided)', async () => {

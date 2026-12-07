@@ -135,3 +135,10 @@
 - **Edit a batch code:** Items → item → Batches → Edit, or Restocks → Edit delivery. The new code replaces the old one on every item's batch, the delivery, its expenses and sales made from it; stock movement history and cancelled sales keep the old code (logged as BATCH_RENAME).
 - Old stock without a batch still gets `RJ-RS-OLD-NNNN` automatically (reserved pattern, renameable).
 - Firestore rules: batch-code rename branches for restocks, sales and Restock expenses (KI-050). Guide, BR-062b, RQ-078, sample data (typed codes and one corrected code) updated.
+
+## 2026-12-07 (session 23) — Batch cost includes the restock expenses (D-097) — release 0.18.0
+- **Restocks → Receive goods / Edit delivery:** the *cost incl. expenses* shown on each line (supplier price + the item's own expense + its share of the delivery's other expenses, per unit) is now saved as the **batch cost**, so sales, Reports → Sales / Profit by item and the item's Batches use it. The delivery row shows "(cost incl. expenses ₱…)" next to the supplier price.
+- **Net profit** (Reports → Profit & loss, Dashboard) no longer subtracts restock-linked expenses again; they stay on the Expenses page and the Expenses report. P&L shows a note line with that amount.
+- **Old deliveries** are recalculated once automatically (batch, sales made from it), logged as RESTOCK_RECOST.
+- Guide and Expenses page text updated. No rules change.
+- **Release 0.18.0:** `npm run release` + `npm run verify:release` (unit 199, rules 74, dist smoke, 16 E2E suites) passed; PR created and merged. No APK.

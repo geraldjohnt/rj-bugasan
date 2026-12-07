@@ -4,17 +4,33 @@ import { Dialog } from '../../components/Dialog.jsx';
 import { Button, IconButton } from '../../components/Button.jsx';
 import { TextField, TextAreaField } from '../../components/Field.jsx';
 import { useToast } from '../../components/Toast.jsx';
-import { useAuth } from '../../auth/AuthContext.jsx';
+import { useAuth, usePerm } from '../../auth/AuthContext.jsx';
 import { useOnline } from '../../app/useOnline.js';
 import { Link } from '../../app/router.jsx';
 import { actorOf, errorMessage, useQuery } from '../../data/useData.js';
-import { createSupplier, updateSupplier } from '../../data/purchasingService.js';
+import { createSupplier, updateSupplier, ensureLandedCosts } from '../../data/purchasingService.js';
 import { formatMoney, centavosToPlain } from '../../domain/money.js';
 import { formatQty } from '../../domain/quantity.js';
 import { formatDate, compareDates } from '../../domain/dates.js';
 import { RESTOCK_STATUS_LABELS, validateSupplierForm, receivedValueC, isOpenRestock, RESTOCK_EXPENSE_CATEGORY, MAX_RECEIPT_EXPENSES, expenseNameSuggestions } from '../../domain/purchasing.js';
 
 const TONE = { ORDERED: 'info', PARTIALLY_RECEIVED: 'warning', RECEIVED: 'success', CANCELLED: 'neutral' };
+
+let landedTried = false;
+/**
+ * D-097: once per app session, deliveries received before D-097 get their batch cost recalculated to the cost incl.
+ * expenses (and the sales taken from them follow). Runs for users who may edit restocks, when online.
+ */
+export function useEnsureLandedCosts(adapter) {
+  const auth = useAuth();
+  const perm = usePerm();
+  const online = useOnline();
+  React.useEffect(() => {
+    if (landedTried || !online || !auth || !auth.user || !perm.can('restocks', 'edit')) return;
+    landedTried = true;
+    ensureLandedCosts(adapter, actorOf(auth.user)).catch(() => { landedTried = false; });
+  }, [online, auth && auth.user]);
+}
 
 export function RestockStatusBadge({ restock, today }) {
   const late = today && isOpenRestock(restock) && restock.expectedDate && compareDates(restock.expectedDate, today) < 0;
