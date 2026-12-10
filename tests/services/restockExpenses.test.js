@@ -8,7 +8,7 @@ import { createMockAdapter } from '../../src/data/mockAdapter.js';
 import { validateItemForm } from '../../src/domain/inventory.js';
 import { validateSupplierForm, validateRestockForm } from '../../src/domain/purchasing.js';
 import { createItem } from '../../src/data/inventoryService.js';
-import { createSupplier, createRestock, receiveRestock, editReceipt, voidExpense, ensureLandedCosts } from '../../src/data/purchasingService.js';
+import { createSupplier, createRestock, receiveRestock, editReceipt, voidExpense, ensureLandedCosts, syncEarlySaleCosts } from '../../src/data/purchasingService.js';
 import { createSale, cancelSale } from '../../src/data/salesService.js';
 import { profitAndLoss } from '../../src/domain/reports.js';
 let batchCodeSeq = 0;
@@ -157,4 +157,24 @@ test('D-097: deliveries received before the change are recalculated once (batch,
   assert.match(log.summary, /now includes its expenses/);
   // runs once
   assert.equal(await ensureLandedCosts(db, actor), 0);
+});
+
+test('KI-052: a sale dated before the delivery date still follows a delivery cost edit, and missed sales are repaired', async () => {
+  const { db, sackId, rid } = await setup();
+  const { batchId } = await receiveRestock(db, actor, rid, { batchCode: nextBatchCode(), date: D, lines: [{ itemId: sackId, qtyH: 15000, unitCostC: 250000, priceC: 280000 }] });
+  const s1 = await createSale(db, actor, { saleDate: '2026-10-23', customerId: 'WALK_IN', lines: [{ itemId: sackId, qtyH: 100 }], terms: 'FULL', method: 'CASH' }, undefined, TODAY);
+  assert.equal((await db.get('sales', s1.saleId)).lines[0].batches[0].batchId, batchId);
+  const r = await editReceipt(db, actor, rid, batchId, { lines: [{ itemId: sackId, unitCostC: 250000, priceC: 280000, expenseC: 675000 }], expenses: [] });
+  assert.equal(r.salesUpdated, 1);
+  assert.equal((await db.get('sales', s1.saleId)).costC, 254500);
+  assert.equal((await db.get('sales', s1.saleId)).lines[0].unitCostC, 254500);
+
+  // a sale missed by the old date filter (cost left at the supplier price) is repaired once
+  const s = await db.get('sales', s1.saleId);
+  await db.update('sales', s1.saleId, { costC: 250000, lines: s.lines.map((l) => ({ ...l, unitCostC: 250000, costC: 250000, batches: l.batches.map((b) => ({ ...b, unitCostC: 250000 })) })) });
+  assert.equal(await syncEarlySaleCosts(db, actor), 1);
+  const fixed = await db.get('sales', s1.saleId);
+  assert.equal(fixed.costC, 254500);
+  assert.equal(fixed.lines[0].unitCostC, 254500);
+  assert.equal(await syncEarlySaleCosts(db, actor), 0);
 });

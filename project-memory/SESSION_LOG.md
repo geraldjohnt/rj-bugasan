@@ -223,3 +223,10 @@
 - **Tests changed (intended):** restockExpenses/phase15 service tests now expect landed batch and sale costs and P&L without restock expenses; restockExpenses E2E step "Batch cost stays ₱2,500" → "Batch cost is the cost incl. expenses ₱2,540". New: 2 service tests (expense-only edit; one-time back-fill).
 - **Verified:** `npm test` 199/199; `/build` dist smoke; all 16 E2E suites on `/build` PASS. Rules tests not run (no rules change). Not released (no PR asked).
 - Owner asked for PR + merge → merged main, version 0.18.0, `npm run release`, `npm run verify:release` passed (unit 199, rules 74 — `restockExpenses.rules` sale cost now expects the cost incl. expenses 516666 — dist smoke, 16 E2E on `/dist`). PR created and merged. No APK.
+
+## 2026-12-10 — Session 24: sale unit cost not following the batch cost
+- **Report:** batch RJB1016 (received Dec 5) cost ₱2,695 but sale RJ-2026-00001 (Oct 23) from that batch still showed unit cost ₱2,650.
+- **Cause:** `editReceiptFields` (Edit delivery and the D-097 back-fill) only looked at sales with `saleDate >= received date`. Recorded as KI-052.
+- **Done:** removed the date filter; added `syncEarlySaleCosts` (repair of already-missed sales, idempotent), called at the end of `ensureLandedCosts`.
+- **Tests:** new service test in `tests/services/restockExpenses.test.js` (back-dated sale follows an edit; repair fixes a missed sale once). `npm test` 200/200. Rules not changed; rules tests and E2E not run. Not released (no PR asked).
+- Owner asked for PR + merge → merged main, version 0.18.1, `npm run release`, `npm run verify:release` passed (unit 200, rules 74, dist smoke, 16 E2E on `/dist`). PR created and merged. No APK.

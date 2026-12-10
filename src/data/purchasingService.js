@@ -259,7 +259,9 @@ async function editReceiptFields(adapter, actor, id, batchId, input, opts = {}) 
   // Firestore transactions cannot query: find candidate sales first, re-read them inside the transaction.
   const pre = await adapter.get('restocks', id);
   const pr = pre && (pre.receipts || []).find((x) => x.batchId === batchId);
-  const candidates = pr ? (await adapter.query('sales', { where: [['saleDate', '>=', pr.date]] }))
+  // Not filtered by date: a sale can be dated before the delivery's received date (back-dated sale, or the delivery's
+  // date edited later, D-092) and still have taken stock from its batch.
+  const candidates = pr ? (await adapter.query('sales', {}))
     .filter((s) => s.status === 'ACTIVE' && (s.lines || []).some((l) => (l.batches || []).some((b) => b.batchId === batchId))).map((s) => s.id) : [];
   return adapter.runTransaction(async (tx) => {
     const r = await readDoc(tx, 'restocks', id, 'This restock no longer exists.');
@@ -423,6 +425,60 @@ export async function ensureLandedCosts(adapter, actor) {
         if (res.changed) n++;
       } catch (e) { /* a delivery that cannot be recalculated (e.g. very old data) is left as it is */ }
     }
+  }
+  await syncEarlySaleCosts(adapter, actor);
+  return n;
+}
+
+/**
+ * Repair (KI-052): before 0.18.1 a delivery edit (and the D-097 back-fill) only updated sales dated on or after the
+ * delivery's received date, so ACTIVE sales dated earlier that took stock from the batch kept the old cost. Give each
+ * such sale line the delivery's cost incl. expenses (`landedC`). Idempotent; returns the number of sales updated.
+ */
+export async function syncEarlySaleCosts(adapter, actor) {
+  assertOnline();
+  const want = new Map(); // `${batchId}|${itemId}` → { cost, date, restockId }
+  for (const r of await adapter.query('restocks', {})) {
+    if (r.status === RS.CANCELLED) continue;
+    for (const rc of r.receipts || []) {
+      if (!rc.batchId) continue;
+      for (const l of rc.lines || []) if (Number.isInteger(l.landedC)) want.set(`${rc.batchId}|${l.itemId}`, { cost: l.landedC, date: rc.date, restockId: r.id, batchId: rc.batchId });
+    }
+  }
+  if (!want.size) return 0;
+  const stale = (s) => s.status === 'ACTIVE' && (s.lines || []).some((l) => (l.batches || []).some((b) => {
+    const w = want.get(`${b.batchId}|${l.itemId}`);
+    return w && s.saleDate < w.date && b.unitCostC !== w.cost;
+  }));
+  const todo = (await adapter.query('sales', {})).filter(stale).map((s) => s.id);
+  let n = 0;
+  for (const sid of todo) {
+    const done = await adapter.runTransaction(async (tx) => {
+      const d = await tx.get('sales', sid);
+      if (!d.exists) return false;
+      const s = { id: sid, ...d.data };
+      if (!stale(s)) return false;
+      const fixed = [];
+      const lines = s.lines.map((l) => {
+        let touched = false;
+        const batches = (l.batches || []).map((b) => {
+          const w = want.get(`${b.batchId}|${l.itemId}`);
+          if (!w || !(s.saleDate < w.date) || b.unitCostC === w.cost) return b;
+          touched = true;
+          fixed.push(`${l.itemName || l.itemId} batch ${b.batchId} cost ${formatMoney(b.unitCostC)} → ${formatMoney(w.cost)}`);
+          return { ...b, unitCostC: w.cost };
+        });
+        return touched ? { ...l, batches, unitCostC: avgUnitCostC(batches), costC: takenCostC(batches) } : l;
+      });
+      tx.update('sales', sid, { lines, costC: lines.reduce((a, l) => a + lineCostOf(l), 0), ...stamp(adapter, actor) });
+      logWrite(tx, adapter, actor, {
+        action: 'RESTOCK_RECOST', entityType: 'sale', entityId: sid,
+        summary: `Cost of sale ${s.saleNo || sid} updated to its batch's cost incl. expenses: ${fixed.join('; ')}`,
+        changes: { fixed },
+      });
+      return true;
+    });
+    if (done) n++;
   }
   return n;
 }
