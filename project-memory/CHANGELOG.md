@@ -146,4 +146,5 @@
 ## 2026-12-10 (session 24) — Fix: sale cost follows the batch cost when the sale is dated before the delivery (KI-052)
 - **Restocks → Edit delivery:** a new cost incl. expenses now updates every ACTIVE sale made from that batch, whatever its date (before, sales dated earlier than the received date were skipped).
 - **Repair:** sales already missed are updated once automatically (`syncEarlySaleCosts`, run with the D-097 back-fill when Restocks or Reports is opened online by a user with Restocks → Edit), logged as RESTOCK_RECOST.
-- No rules change. Not yet released.
+- No rules change.
+- **Release 0.18.1:** `npm run release` + `npm run verify:release` (unit 200, rules 74, dist smoke, 16 E2E suites) passed; PR created and merged. No APK.

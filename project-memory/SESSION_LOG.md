@@ -229,3 +229,4 @@
 - **Cause:** `editReceiptFields` (Edit delivery and the D-097 back-fill) only looked at sales with `saleDate >= received date`. Recorded as KI-052.
 - **Done:** removed the date filter; added `syncEarlySaleCosts` (repair of already-missed sales, idempotent), called at the end of `ensureLandedCosts`.
 - **Tests:** new service test in `tests/services/restockExpenses.test.js` (back-dated sale follows an edit; repair fixes a missed sale once). `npm test` 200/200. Rules not changed; rules tests and E2E not run. Not released (no PR asked).
+- Owner asked for PR + merge → merged main, version 0.18.1, `npm run release`, `npm run verify:release` passed (unit 200, rules 74, dist smoke, 16 E2E on `/dist`). PR created and merged. No APK.
